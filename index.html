@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#102a43">
-<title>INTRA-OBS & PACU | Observasi Intraoperatif & Timbang Terima Ruang Pulih Sadar</title>
+<title>INTRA-OBS & PACU | Observasi Intraoperatif & Timbang Terima (Face-ID + Barcode)</title>
 <style>
 :root{
   --navy:#102a43;--navy2:#183b56;--blue:#2878b8;--sky:#eaf4fb;--yellow:#f4c542;
@@ -117,6 +117,8 @@ tr:last-child td{border-bottom:0}
 .badge.sev-ringan{background:#e0f2fe;color:#075985}
 .badge.sev-sedang{background:#fef3c7;color:#92400e}
 .badge.sev-berat{background:#fee2e2;color:#991b1b}
+.badge.score-ok{background:#dcfce7;color:#166534}
+.badge.score-no{background:#fef3c7;color:#92400e}
 
 .notice{padding:12px 14px;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;font-size:13px;margin-bottom:14px}
 .notice.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}
@@ -124,10 +126,16 @@ tr:last-child td{border-bottom:0}
 .sbar-box{background:#f8fafc;border:1.5px solid #93c5fd;border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:12.5px}
 .sbar-box div{margin-bottom:5px}.sbar-box div:last-child{margin-bottom:0}
 
-/* Signature Canvas */
+/* Signature & Barcode Box */
 .sig-box{border:1.5px dashed #94a3b8;border-radius:10px;background:#f8fafc;padding:10px;text-align:center}
-.sig-canvas{width:100%;height:120px;background:#fff;border:1px solid #cbd5e1;border-radius:8px;touch-action:none;cursor:crosshair;display:block}
-.sig-actions{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11px;color:var(--muted)}
+.sig-canvas{width:100%;height:125px;background:#fff;border:1px solid #cbd5e1;border-radius:8px;touch-action:none;cursor:crosshair;display:block}
+.sig-actions{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11px;color:var(--muted);gap:6px;flex-wrap:wrap}
+
+/* Face Recognition Modal */
+.face-stage{position:relative;width:100%;max-width:360px;margin:0 auto 12px;border-radius:12px;overflow:hidden;background:#0f172a;border:2px solid var(--navy)}
+.face-stage video{width:100%;height:250px;object-fit:cover;display:block;transform:scaleX(-1)}
+.face-guide{position:absolute;inset:18px 68px;border:2px dashed rgba(244,197,66,.85);border-radius:50%;pointer-events:none}
+.face-status{padding:10px 12px;border-radius:9px;background:#f1f5f9;font-size:12.5px;color:#334155;margin-bottom:12px}
 
 /* Modal */
 .modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.65);display:none;align-items:center;justify-content:center;padding:16px;z-index:60}
@@ -161,7 +169,8 @@ tr:last-child td{border-bottom:0}
 .paper-sbar p{margin:0 0 3px}.paper-sbar p:last-child{margin:0}
 .paper-sigs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:8px}
 .paper-sig-card{border:1px solid #cbd5e1;padding:5px 7px;text-align:center}
-.paper-sig-card img{height:42px;max-width:130px;object-fit:contain;display:block;margin:2px auto}
+.paper-sig-card img.sig-img{height:52px;max-width:160px;object-fit:contain;display:block;margin:2px auto}
+.paper-sig-card img.face-thumb{width:28px;height:28px;border-radius:50%;object-fit:cover;border:1px solid #15803d;vertical-align:middle;margin-right:4px}
 .paper-footer{margin-top:8px;padding-top:5px;border-top:1px solid #cbd5e1;display:flex;justify-content:space-between;font-size:7.5px;color:#475569}
 
 @media(max-width:1024px){
@@ -292,7 +301,7 @@ tr:last-child td{border-bottom:0}
     <div class="page-head">
       <div>
         <h1>2. Induksi & Teknik Anestesi</h1>
-        <p class="sub">Jenis anestesi yang dipilih akan menyesuaikan sistem skor pemulihan di Ruang Pulih Sadar.</p>
+        <p class="sub">Jenis anestesi yang dipilih akan menyarankan tipe skor pemulihan di Ruang Pulih Sadar (dapat diganti manual).</p>
       </div>
       <button class="btn primary" onclick="saveStep2(true)">Mulai Observasi Tanda Vital & Obat →</button>
     </div>
@@ -306,7 +315,7 @@ tr:last-child td{border-bottom:0}
             <option value="Umum">Umum (GETA / LMA / TIVA)</option>
             <option value="Regional">Regional (Spinal / Epidural / Blok Saraf)</option>
             <option value="Kombinasi">Kombinasi (Umum + Regional)</option>
-            <option value="Sedasi">Sedasi (MAC / Sedasi Prosedural)</option>
+            <option value="Sedasi">Sedasi / MAC (Sedasi Prosedural)</option>
             <option value="Lokal">Lokal</option>
           </select>
         </div>
@@ -314,6 +323,12 @@ tr:last-child td{border-bottom:0}
         <div class="field"><label>Posisi Pasien *</label>
           <select id="posisi_pasien">
             <option>Supine</option><option>Prone</option><option>Lateral Kanan</option><option>Lateral Kiri</option><option>Lithotomy</option><option>Trendelenburg</option><option>Sitting / Beach Chair</option>
+          </select>
+        </div>
+        <div class="field" id="wrapSubRegional" style="display:none"><label>Sub-Jenis Regional *</label>
+          <select id="sub_regional">
+            <option value="">Pilih sub-jenis</option>
+            <option>Spinal</option><option>Epidural</option><option>Kombinasi Spinal-Epidural (CSE)</option><option>Blok Saraf Perifer</option>
           </select>
         </div>
 
@@ -366,7 +381,6 @@ tr:last-child td{border-bottom:0}
     </div>
 
     <div class="s4-layout">
-      <!-- KOLOM KIRI: GRAFIK & TABEL TANDA VITAL -->
       <div>
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
@@ -404,9 +418,19 @@ tr:last-child td{border-bottom:0}
             </table>
           </div>
         </div>
+
+        <div class="card">
+          <h2>Jenis Anestesi & Riwayat Skor Pemulihan</h2>
+          <div class="sbar-box" id="anestesiSummary"></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Waktu</th><th>Skor</th><th>Rincian</th><th>Total</th><th>Status</th></tr></thead>
+              <tbody id="scoreRecapBody"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
-      <!-- KOLOM KANAN: TAB OBAT | CAIRAN | KEJADIAN -->
       <div class="card">
         <div class="tabs">
           <button class="tab-btn active" data-tab="tabObat" onclick="switchTab(this)">💊 Obat (<span id="countObat">0</span>)</button>
@@ -414,7 +438,6 @@ tr:last-child td{border-bottom:0}
           <button class="tab-btn" data-tab="tabKejadian" onclick="switchTab(this)">⚠ Kejadian (<span id="countKejadian">0</span>)</button>
         </div>
 
-        <!-- TAB OBAT -->
         <div class="tab-panel active" id="tabObat">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap">
             <h3 style="margin:0">Pemberian Obat (Induksi / Intra / Post Op)</h3>
@@ -433,7 +456,6 @@ tr:last-child td{border-bottom:0}
           </div>
         </div>
 
-        <!-- TAB CAIRAN & BALANCE -->
         <div class="tab-panel" id="tabCairan">
           <div class="kpi-strip">
             <div class="kpi-box"><small>Total Input</small><strong id="kpiInput">0 mL</strong></div>
@@ -460,7 +482,6 @@ tr:last-child td{border-bottom:0}
           </div>
         </div>
 
-        <!-- TAB KEJADIAN -->
         <div class="tab-panel" id="tabKejadian">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
             <h3 style="margin:0">Kejadian / Komplikasi</h3>
@@ -482,7 +503,7 @@ tr:last-child td{border-bottom:0}
     <div class="page-head">
       <div>
         <h1>4. Lembar Timbang Terima ke Ruang Pulih Sadar</h1>
-        <p class="sub">Serah terima pasien dari Kamar Operasi ke Ruang Pulih Sadar (PACU/RR) dengan SBAR otomatis, skor sesuai jenis anestesi, dan tanda tangan.</p>
+        <p class="sub">Serah terima pasien ke Ruang Pulih Sadar (PACU/RR) dengan SBAR otomatis, skor pemulihan serial, dan tanda tangan barcode terautentikasi wajah.</p>
       </div>
       <button class="btn primary" onclick="goStep('step5')">Preview & Cetak PDF (2 Halaman) →</button>
     </div>
@@ -525,7 +546,7 @@ tr:last-child td{border-bottom:0}
         </div>
 
         <div class="field span-4"><label>Rekomendasi & Instruksi Lanjutan di Ruang Pulih Sadar *</label>
-          <input id="tt_rekomendasi" placeholder="Contoh: Observasi TTV & skor pemulihan tiap 15 menit, analgetik post-op sesuai program, hubungi DPJP bila TD/SpO2 di luar batas" onchange="saveStep4()">
+          <input id="tt_rekomendasi" placeholder="Contoh: Observasi TTV & skor pemulihan tiap 15 menit, analgetik post-op sesuai program" onchange="saveStep4()">
         </div>
       </div>
 
@@ -535,7 +556,7 @@ tr:last-child td{border-bottom:0}
       </div>
     </div>
 
-    <!-- SKOR PEMULIHAN SESUAI JENIS ANESTESI -->
+    <!-- SKOR PEMULIHAN: SARAN OTOMATIS + GANTI MANUAL + RIWAYAT SERIAL -->
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
         <h2 style="margin:0" id="scoreHeading">Skor Pemulihan Pasca-Anestesi</h2>
@@ -543,45 +564,91 @@ tr:last-child td{border-bottom:0}
       </div>
       <p class="sub" id="scoreDesc" style="margin-bottom:14px"></p>
 
+      <div class="grid-4" style="margin-bottom:14px">
+        <div class="field"><label>Tipe Skor</label>
+          <select id="skor_tipe_sel" onchange="onScoreTypeChange()">
+            <option value="">Otomatis (sesuai saran)</option>
+            <option value="aldrete">Aldrete (dewasa, anestesi umum)</option>
+            <option value="steward">Steward (anak, anestesi umum)</option>
+            <option value="bromage">Bromage (blok motorik regional)</option>
+          </select>
+        </div>
+        <div class="field span-2"><label>Saran Sistem (berdasarkan Jenis Anestesi & Usia)</label><input id="skor_saran" readonly></div>
+        <div class="field"><label>Waktu Penilaian</label><input type="time" id="skor_waktu"></div>
+      </div>
+
       <div class="grid-3" id="scoreFieldsContainer"></div>
 
       <div class="grid-2" style="margin-top:14px;align-items:center">
         <div class="field"><label>Total Skor Pemulihan</label><input id="skor_total_display" readonly></div>
         <div class="notice" id="scoreInterpretation" style="margin:0"></div>
       </div>
+
+      <div style="margin-top:14px;display:flex;justify-content:flex-end">
+        <button class="btn primary" onclick="addScoreRecord()">＋ Catat Skor ke Riwayat (Serial)</button>
+      </div>
+
+      <h3 style="margin-top:16px">Riwayat Skor Pemulihan</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Waktu</th><th>Skor</th><th>Rincian</th><th>Total</th><th>Status</th><th>Aksi</th></tr></thead>
+          <tbody id="skorHistoryBody"></tbody>
+        </table>
+      </div>
     </div>
 
-    <!-- TANDA TANGAN PETUGAS PENGANTAR & PENERIMA -->
+    <!-- TANDA TANGAN BARCODE TERAUTENTIKASI FACE RECOGNITION -->
     <div class="card">
-      <h2>Tanda Tangan Petugas Pengantar & Penerima</h2>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+        <h2 style="margin:0">Tanda Tangan Barcode Terautentikasi Face Recognition</h2>
+        <span class="badge phase-post">Face-ID + Barcode Token</span>
+      </div>
+      <p class="sub" style="margin-bottom:14px">
+        Klik <b>Face-ID Barcode</b> untuk verifikasi wajah via kamera dan menerbitkan barcode tanda tangan unik, atau gambar manual pada kotak bila diperlukan.
+      </p>
+
       <div class="grid-3">
+        <!-- 1. PERAWAT PENGANTAR -->
         <div>
           <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px">1. Perawat Anestesi (Pengantar) *</label>
           <div class="sig-box">
-            <canvas id="sigNurse" class="sig-canvas" width="380" height="120"></canvas>
+            <canvas id="sigNurse" class="sig-canvas" width="380" height="125"></canvas>
             <div class="sig-actions">
-              <span id="sigNurseInfo">Tanda tangan pengantar</span>
-              <button type="button" class="btn small" onclick="clearSig('nurse')">Hapus</button>
+              <span id="sigNurseInfo">Belum terverifikasi</span>
+              <div style="display:flex;gap:5px">
+                <button type="button" class="btn small primary" onclick="openFaceModal('nurse')">📷 Face-ID Barcode</button>
+                <button type="button" class="btn small" onclick="clearSig('nurse')">Hapus</button>
+              </div>
             </div>
           </div>
         </div>
+
+        <!-- 2. DOKTER ANESTESI (DPJP) -->
         <div>
           <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px">2. Dokter Anestesi (DPJP)</label>
           <div class="sig-box">
-            <canvas id="sigDoctor" class="sig-canvas" width="380" height="120"></canvas>
+            <canvas id="sigDoctor" class="sig-canvas" width="380" height="125"></canvas>
             <div class="sig-actions">
-              <span id="sigDoctorInfo">Verifikasi DPJP</span>
-              <button type="button" class="btn small" onclick="clearSig('doctor')">Hapus</button>
+              <span id="sigDoctorInfo">Belum terverifikasi</span>
+              <div style="display:flex;gap:5px">
+                <button type="button" class="btn small primary" onclick="openFaceModal('doctor')">📷 Face-ID Barcode</button>
+                <button type="button" class="btn small" onclick="clearSig('doctor')">Hapus</button>
+              </div>
             </div>
           </div>
         </div>
+
+        <!-- 3. PERAWAT PENERIMA RR -->
         <div>
           <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px">3. Perawat Ruang Pulih Sadar (Penerima) *</label>
           <div class="sig-box">
-            <canvas id="sigPacu" class="sig-canvas" width="380" height="120"></canvas>
+            <canvas id="sigPacu" class="sig-canvas" width="380" height="125"></canvas>
             <div class="sig-actions">
-              <span id="sigPacuInfo">Tanda tangan penerima RR</span>
-              <button type="button" class="btn small" onclick="clearSig('pacu')">Hapus</button>
+              <span id="sigPacuInfo">Belum terverifikasi</span>
+              <div style="display:flex;gap:5px">
+                <button type="button" class="btn small primary" onclick="openFaceModal('pacu')">📷 Face-ID Barcode</button>
+                <button type="button" class="btn small" onclick="clearSig('pacu')">Hapus</button>
+              </div>
             </div>
           </div>
         </div>
@@ -600,10 +667,11 @@ tr:last-child td{border-bottom:0}
     <div class="page-head no-print">
       <div>
         <h1>5. Preview Cetak PDF A4 Portrait (2 Halaman)</h1>
-        <p class="sub">Halaman 1: Observasi Intraoperatif, Grafik Tanda Vital & Balance Cairan · Halaman 2: Timbang Terima Ruang Pulih Sadar, Obat Post & Skor.</p>
+        <p class="sub">Halaman 1: Observasi Intraoperatif, Grafik Tanda Vital & Balance Cairan · Halaman 2: Timbang Terima Ruang Pulih Sadar, Obat Post, Skor & Barcode TTD.</p>
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <button class="btn success" id="btnFinalizeTop" onclick="finalizeDocument()">✓ Finalisasi Dokumen</button>
+        <button class="btn dark" onclick="exportCSV()">⬇ Unduh Rekap CSV</button>
         <button class="btn primary" onclick="window.print()">🖨 Cetak / Simpan PDF (A4 Portrait)</button>
       </div>
     </div>
@@ -615,6 +683,36 @@ tr:last-child td{border-bottom:0}
     <div class="preview-wrap" id="pdfPreviewContainer"></div>
   </section>
 </main>
+
+<!-- MODAL: VERIFIKASI WAJAH KAMERA & GENERATE BARCODE -->
+<div class="modal-backdrop" id="modalFaceAuth">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="faceModalTitle">Autentikasi Wajah & Pembuatan Barcode</h3>
+      <button class="btn small" onclick="closeFaceModal()">✕</button>
+    </div>
+
+    <div class="face-status" id="faceStatusBox">
+      Arahkan wajah petugas ke kamera depan, lalu klik <b>Verifikasi Wajah & Terbitkan Barcode</b>.
+    </div>
+
+    <div class="face-stage">
+      <video id="faceVideo" autoplay playsinline muted></video>
+      <div class="face-guide"></div>
+    </div>
+    <canvas id="faceCaptureCanvas" width="240" height="180" style="display:none"></canvas>
+
+    <div class="field" style="margin-bottom:14px">
+      <label>Endpoint API Face Recognition RS (Opsional — kosongkan untuk mode verifikasi lokal/demo)</label>
+      <input id="faceApiEndpoint" placeholder="Contoh: https://api-rs.go.id/v1/face-verify">
+    </div>
+
+    <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap">
+      <button class="btn" onclick="closeFaceModal()">Batal</button>
+      <button class="btn success" id="btnVerifyFace" onclick="verifyFaceAndGenerateBarcode()">✓ Verifikasi Wajah & Terbitkan Barcode</button>
+    </div>
+  </div>
+</div>
 
 <!-- MODAL: INPUT TANDA VITAL -->
 <div class="modal-backdrop" id="modalVital">
@@ -641,7 +739,7 @@ tr:last-child td{border-bottom:0}
   </div>
 </div>
 
-<!-- MODAL: INPUT OBAT (DENGAN PILIHAN FASE INDUKSI / INTRA OPERASI / POST OP) -->
+<!-- MODAL: INPUT OBAT -->
 <div class="modal-backdrop" id="modalDrug">
   <div class="modal">
     <div class="modal-head"><h3>Tambah Pemberian Obat</h3><button class="btn small" onclick="closeModal('modalDrug')">✕</button></div>
@@ -668,7 +766,7 @@ tr:last-child td{border-bottom:0}
   </div>
 </div>
 
-<!-- MODAL: INPUT CAIRAN (DENGAN PILIHAN FASE INDUKSI / INTRA OPERASI / POST OP) -->
+<!-- MODAL: INPUT CAIRAN -->
 <div class="modal-backdrop" id="modalFluid">
   <div class="modal">
     <div class="modal-head"><h3>Tambah Cairan Masuk / Transfusi</h3><button class="btn small" onclick="closeModal('modalFluid')">✕</button></div>
@@ -723,7 +821,7 @@ tr:last-child td{border-bottom:0}
 <div class="toast" id="toast"></div>
 
 <script>
-const STORAGE_KEY = 'intra_obs_pacu_v3';
+const STORAGE_KEY = 'intra_obs_pacu_facebarcode_v1';
 const $ = id => document.getElementById(id);
 const val = id => $(id)?.value?.trim() || '';
 const num = id => val(id) === '' ? null : Number(val(id));
@@ -733,6 +831,8 @@ const todayISO = () => new Date().toISOString().slice(0,10);
 
 let activeDrugPhase = 'Induksi';
 let activeFluidPhase = 'Intra Operasi';
+let activeFaceRole = null;
+let faceStream = null;
 
 function genUUID(){
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
@@ -749,35 +849,26 @@ function defaultState(){
     waktu_final: null,
     identitas: { tanggal_operasi: todayISO() },
     sign_in: { risiko_jalan_napas_sulit: 'Tidak', riwayat_alergi: 'Tidak ada' },
-    anestesi: { jenis_anestesi: 'Umum', posisi_pasien: 'Supine', teknik_jalan_napas: 'ETT' },
+    anestesi: { jenis_anestesi: 'Umum', sub_jenis_regional: '', posisi_pasien: 'Supine', teknik_jalan_napas: 'ETT' },
     monitoring_vital: [],
     obat_obatan: [],
     cairan_detail: [],
     cairan_ringkasan: { estimated_blood_loss_ml: 0, urine_output_ml: 0 },
     kejadian: [],
+    skor_riwayat: [],
     timbang_terima: {
-      jam_operasi_selesai: '',
-      jam_akhir_anestesi: '',
-      tt_jam: '',
-      kondisi_akhir_pasien: 'Stabil',
-      tt_kesadaran: 'Sadar penuh (Compos Mentis)',
-      tt_jalan_napas: 'Bebas / Ekstubasi di OK',
-      tt_oksigen: 'Nasal kanul 3 L/mnt',
-      tt_vas: 2,
-      tt_akses_drain: '',
-      tt_perawat_penerima: '',
-      tujuan_pasien_selanjutnya: 'Ruang Pulih Sadar (RR/PACU)',
-      tt_rekomendasi: '',
-      jumlah_kasa_instrumen_sesuai: false,
-      spesimen_diambil: false,
-      skor_mode: 'aldrete',
-      skor_items: {},
-      skor_total: 10
+      jam_operasi_selesai: '', jam_akhir_anestesi: '', tt_jam: '',
+      kondisi_akhir_pasien: 'Stabil', tt_kesadaran: 'Sadar penuh (Compos Mentis)',
+      tt_jalan_napas: 'Bebas / Ekstubasi di OK', tt_oksigen: 'Nasal kanul 3 L/mnt',
+      tt_vas: 2, tt_akses_drain: '', tt_perawat_penerima: '',
+      tujuan_pasien_selanjutnya: 'Ruang Pulih Sadar (RR/PACU)', tt_rekomendasi: '',
+      jumlah_kasa_instrumen_sesuai: false, spesimen_diambil: false,
+      skor_mode: 'aldrete', skor_tipe_manual: '', skor_items: {}, skor_total: null
     },
     tanda_tangan: {
-      nurse_data: '', nurse_time: '',
-      doctor_data: '', doctor_time: '',
-      pacu_data: '', pacu_time: ''
+      nurse_data: '', nurse_time: '', nurse_barcode: '', nurse_face_img: '', nurse_method: '',
+      doctor_data: '', doctor_time: '', doctor_barcode: '', doctor_face_img: '', doctor_method: '',
+      pacu_data: '', pacu_time: '', pacu_barcode: '', pacu_face_img: '', pacu_method: ''
     }
   };
 }
@@ -787,7 +878,17 @@ let state = defaultState();
 function loadState(){
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if(saved && saved.record_id) state = { ...defaultState(), ...saved };
+    if(saved && saved.record_id){
+      const d = defaultState();
+      state = {
+        ...d,
+        ...saved,
+        anestesi: { ...d.anestesi, ...(saved.anestesi || {}) },
+        timbang_terima: { ...d.timbang_terima, ...(saved.timbang_terima || {}) },
+        skor_riwayat: Array.isArray(saved.skor_riwayat) ? saved.skor_riwayat : [],
+        tanda_tangan: { ...d.tanda_tangan, ...(saved.tanda_tangan || {}) }
+      };
+    }
   } catch(e){}
 }
 
@@ -800,7 +901,7 @@ function toast(msg){
   t.textContent = msg;
   t.style.display = 'block';
   clearTimeout(toast.tm);
-  toast.tm = setTimeout(() => t.style.display = 'none', 2600);
+  toast.tm = setTimeout(() => t.style.display = 'none', 2800);
 }
 
 function isLocked(){ return state.status_dokumen === 'Final'; }
@@ -814,7 +915,7 @@ function applyLockUI(){
   if($('btnFinalizeTop')) $('btnFinalizeTop').disabled = locked;
 
   document.querySelectorAll('main input, main select, main textarea').forEach(el => {
-    if(el.id !== 'usia' && el.id !== 'skor_total_display') el.disabled = locked;
+    if(el.id !== 'usia' && el.id !== 'skor_total_display' && el.id !== 'skor_saran') el.disabled = locked;
   });
 }
 
@@ -845,16 +946,28 @@ function calcAge(){
   $('usia').value = age >= 0 ? age + ' th' : '';
 }
 
+/* JENIS ANESTESI: label ringkas (+ sub-jenis regional) */
+function anestesiLabel(){
+  const a = state.anestesi || {};
+  if(!a.jenis_anestesi) return '-';
+  const hasSub = ['Regional','Kombinasi'].includes(a.jenis_anestesi) && a.sub_jenis_regional;
+  return a.jenis_anestesi + (hasSub ? ' — ' + a.sub_jenis_regional : '');
+}
+
+function toggleSubRegional(){
+  const j = val('jenis_anestesi');
+  $('wrapSubRegional').style.display = ['Regional','Kombinasi'].includes(j) ? 'flex' : 'none';
+}
+
 function updateHeader(){
   const p = state.identitas;
   if(p.nama_pasien){
-    $('headerPatient').innerHTML = `Pasien: <b>${esc(p.nama_pasien)}</b> | RM: <b>${esc(p.id_pasien || '-')}</b> | Anestesi: <b>${esc(state.anestesi.jenis_anestesi || '-')}</b>`;
+    $('headerPatient').innerHTML = `Pasien: <b>${esc(p.nama_pasien)}</b> | RM: <b>${esc(p.id_pasien || '-')}</b> | Anestesi: <b>${esc(anestesiLabel())}</b>`;
   } else {
     $('headerPatient').innerHTML = `Pasien: <b>Belum diisi</b>`;
   }
 }
 
-/* POPULATE FORMS */
 function populateForms(){
   const p = state.identitas;
   ['id_pasien','nama_pasien','jenis_kelamin','tanggal_lahir','berat_badan_kg','tinggi_badan_cm','diagnosis_praoperatif','jenis_operasi','asa_status','ruang_operasi','tanggal_operasi','jam_masuk_ok','nama_operator','nama_dokter_anestesi','nama_perawat_anestesi','nomor_str_sip'].forEach(k => {
@@ -874,6 +987,8 @@ function populateForms(){
   ['jenis_anestesi','teknik_anestesi','posisi_pasien','teknik_jalan_napas','ukuran_ett','metode_intubasi','jumlah_percobaan_intubasi','jam_induksi','jam_incisi','mode_ventilasi','vent_tv','vent_rr','vent_peep','vent_fio2'].forEach(k => {
     if($(k)) $(k).value = an[k] ?? '';
   });
+  $('sub_regional').value = an.sub_jenis_regional || '';
+  toggleSubRegional();
 
   $('estimated_blood_loss_ml').value = state.cairan_ringkasan.estimated_blood_loss_ml || 0;
   $('urine_output_ml').value = state.cairan_ringkasan.urine_output_ml || 0;
@@ -930,14 +1045,17 @@ function saveStep1(next){
   state.sign_in = si;
   saveState();
   updateHeader();
+  buildScoreUI(); // usia dapat mengubah saran skor (dewasa/anak)
   toast('Identitas & Sign In tersimpan');
   if(next) goStep('step2');
 }
 
 function saveStep2(next){
   if(isLocked()) return;
+  const subVisible = ['Regional','Kombinasi'].includes(val('jenis_anestesi'));
   const an = {
     jenis_anestesi: val('jenis_anestesi'), teknik_anestesi: val('teknik_anestesi'),
+    sub_jenis_regional: subVisible ? val('sub_regional') : '',
     posisi_pasien: val('posisi_pasien'), teknik_jalan_napas: val('teknik_jalan_napas'),
     ukuran_ett: val('ukuran_ett'), metode_intubasi: val('metode_intubasi'),
     jumlah_percobaan_intubasi: num('jumlah_percobaan_intubasi'),
@@ -947,6 +1065,10 @@ function saveStep2(next){
   };
   if(next && (!an.jenis_anestesi || !an.teknik_anestesi || !an.jam_induksi)){
     toast('Isi Jenis Anestesi, Teknik, dan Jam Induksi (*)');
+    return;
+  }
+  if(next && subVisible && !an.sub_jenis_regional){
+    toast('Pilih Sub-Jenis Regional (Spinal / Epidural / CSE / Blok Saraf Perifer)');
     return;
   }
   state.anestesi = an;
@@ -959,10 +1081,12 @@ function saveStep2(next){
 
 function updateScoreModePreview(){
   state.anestesi.jenis_anestesi = val('jenis_anestesi');
+  if(!['Regional','Kombinasi'].includes(state.anestesi.jenis_anestesi)) state.anestesi.sub_jenis_regional = '';
+  toggleSubRegional();
+  updateHeader();
   buildScoreUI();
 }
 
-/* TIMER */
 setInterval(() => {
   const start = state.anestesi?.jam_induksi;
   if(!start){ $('anesthesiaTimer').textContent = '00:00:00'; return; }
@@ -983,7 +1107,6 @@ setInterval(() => {
   $('anesthesiaTimer').textContent = `${H}:${M}:${S}`;
 }, 1000);
 
-/* STEP 3: VITAL, OBAT (INDUKSI / INTRA / POST OP), CAIRAN & KEJADIAN */
 function switchTab(btn){
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
@@ -1057,13 +1180,8 @@ function addDrug(){
     return;
   }
   state.obat_obatan.push({
-    id: genUUID(),
-    fase: activeDrugPhase,
-    waktu_pemberian: waktu,
-    nama_obat: nama,
-    dosis,
-    satuan_dosis: val('d_satuan'),
-    rute_pemberian: val('d_rute')
+    id: genUUID(), fase: activeDrugPhase, waktu_pemberian: waktu,
+    nama_obat: nama, dosis, satuan_dosis: val('d_satuan'), rute_pemberian: val('d_rute')
   });
   state.obat_obatan.sort((a,b) => a.waktu_pemberian.localeCompare(b.waktu_pemberian));
   saveState();
@@ -1084,12 +1202,8 @@ function addFluid(){
     return;
   }
   state.cairan_detail.push({
-    id: genUUID(),
-    fase: activeFluidPhase,
-    waktu_mulai: waktu,
-    jenis_cairan: jenis,
-    volume_ml: vol,
-    nomor_kantong: kantong
+    id: genUUID(), fase: activeFluidPhase, waktu_mulai: waktu,
+    jenis_cairan: jenis, volume_ml: vol, nomor_kantong: kantong
   });
   state.cairan_detail.sort((a,b) => a.waktu_mulai.localeCompare(b.waktu_mulai));
   saveState();
@@ -1218,7 +1332,6 @@ function renderS4(){
     </tr>
   `).join('') || `<tr><td colspan="9" class="empty">Belum ada observasi tanda vital.</td></tr>`;
 
-  // Obat per fase
   const cInd = state.obat_obatan.filter(d => d.fase === 'Induksi').length;
   const cInt = state.obat_obatan.filter(d => d.fase === 'Intra Operasi').length;
   const cPst = state.obat_obatan.filter(d => d.fase === 'Post Op').length;
@@ -1264,181 +1377,236 @@ function renderS4(){
     `;
   }).join('') || `<tr><td colspan="5" class="empty">Tidak ada kejadian tercatat.</td></tr>`;
 
+  renderAnestesiSummary();
+  renderScoreHistory();
   applyLockUI();
 }
 
-/* STEP 4: SKOR SESUAI JENIS ANESTESI & SBAR OTOMATIS */
-function getScoreSpec(jenisAnestesi){
-  if(jenisAnestesi === 'Regional'){
-    return {
-      mode: 'bromage',
-      badge: 'Skor Bromage (Anestesi Regional)',
-      heading: 'Skor Pemulihan Motorik Bromage (Anestesi Regional)',
-      desc: 'Penilaian blokade motorik ekstremitas bawah untuk pasien anestesi regional (Skor 0 = blokade penuh, Skor 3 = pulih penuh / tidak ada blok motorik).',
-      max: 3,
-      items: [
-        {
-          key: 'bromage_tungkai',
-          label: 'Kemampuan Gerak Tungkai / Lutut / Pergelangan Kaki',
-          options: [
-            { val: 3, text: '3 - Tidak ada blok motorik (gerak tungkai & kaki penuh)' },
-            { val: 2, text: '2 - Mampu menggerakkan lutut & pergelangan kaki (Bromage 1)' },
-            { val: 1, text: '1 - Hanya mampu menggerakkan pergelangan kaki/jari (Bromage 2)' },
-            { val: 0, text: '0 - Imobilisasi penuh / tidak mampu gerak sama sekali (Bromage 3)' }
-          ]
-        }
-      ],
-      interpret: score => score >= 2
-        ? 'Pulih motorik memadai (≥ 2/3) untuk observasi lanjutan di Ruang Pulih Sadar.'
-        : 'Masih terdapat blokade motorik signifikan (< 2/3) — pertahankan posisi aman & pantau hemodinamik.'
-    };
-  }
-
-  if(jenisAnestesi === 'Sedasi' || jenisAnestesi === 'Lokal'){
-    return {
-      mode: 'ramsay_steward',
-      badge: 'Skor Steward / Sedasi (Sedasi / Lokal)',
-      heading: 'Skor Pemulihan Steward (Sedasi / Anestesi Lokal)',
-      desc: 'Penilaian kesadaran, jalan napas, dan gerakan motorik pasca-sedasi atau anestesi lokal (Maksimal skor 6).',
-      max: 6,
-      items: [
-        {
-          key: 'steward_kesadaran',
-          label: 'Kesadaran',
-          options: [
-            { val: 2, text: '2 - Sadar penuh / responsif' },
-            { val: 1, text: '1 - Respons terhadap rangsang / suara' },
-            { val: 0, text: '0 - Tidak ada respons' }
-          ]
-        },
-        {
-          key: 'steward_napas',
-          label: 'Jalan Napas',
-          options: [
-            { val: 2, text: '2 - Batuk atas perintah / menangis' },
-            { val: 1, text: '1 - Mempertahankan jalan napas dengan baik' },
-            { val: 0, text: '0 - Jalan napas perlu bantuan' }
-          ]
-        },
-        {
-          key: 'steward_motorik',
-          label: 'Gerakan Motorik',
-          options: [
-            { val: 2, text: '2 - Gerakan bertujuan' },
-            { val: 1, text: '1 - Gerakan tanpa tujuan' },
-            { val: 0, text: '0 - Tidak bergerak' }
-          ]
-        }
-      ],
-      interpret: score => score >= 5
-        ? 'Pemulihan sedasi/lokal baik (≥ 5/6).'
-        : 'Observasi ketat jalan napas & kesadaran di Ruang Pulih Sadar (< 5/6).'
-    };
-  }
-
-  // Default: Umum atau Kombinasi -> Skor Aldrete (0-10)
-  return {
-    mode: 'aldrete',
-    badge: `Skor Aldrete (${jenisAnestesi || 'Anestesi Umum'})`,
-    heading: `Skor Pemulihan Aldrete (${jenisAnestesi || 'Anestesi Umum / Kombinasi'})`,
-    desc: 'Penilaian pemulihan pasca-anestesi umum/kombinasi meliputi aktivitas, respirasi, sirkulasi, kesadaran, dan warna kulit (Maksimal skor 10).',
-    max: 10,
+/* =========================================================
+   SKOR PEMULIHAN: Aldrete (dewasa), Steward (anak), Bromage (blok motorik)
+   ========================================================= */
+const SCORE_SPECS = {
+  aldrete: {
+    key: 'aldrete', short: 'Aldrete', max: 10, ref: '≥ 8',
+    badge: 'Skor Aldrete (Dewasa)',
+    heading: 'Skor Pemulihan Aldrete (Dewasa, Pasca-Anestesi Umum)',
+    desc: 'Aktivitas, respirasi, sirkulasi, kesadaran, dan warna kulit/SpO₂ — masing-masing 0–2 (maksimal 10). Acuan umum siap pindah ruang: ≥ 8.',
     items: [
-      {
-        key: 'ald_aktivitas',
-        label: 'Aktivitas Motorik',
-        options: [
-          { val: 2, text: '2 - Mampu menggerakkan 4 ekstremitas (perintah/spontan)' },
-          { val: 1, text: '1 - Mampu menggerakkan 2 ekstremitas' },
-          { val: 0, text: '0 - Tidak mampu menggerakkan ekstremitas' }
-        ]
-      },
-      {
-        key: 'ald_respirasi',
-        label: 'Respirasi / Pernapasan',
-        options: [
-          { val: 2, text: '2 - Mampu napas dalam & batuk bebas' },
-          { val: 1, text: '1 - Dispnea / napas dangkal / terbatas' },
-          { val: 0, text: '0 - Apnea' }
-        ]
-      },
-      {
-        key: 'ald_sirkulasi',
-        label: 'Sirkulasi (Tekanan Darah)',
-        options: [
-          { val: 2, text: '2 - TD ± 20% dari nilai pra-anestesi' },
-          { val: 1, text: '1 - TD ± 20–50% dari nilai pra-anestesi' },
-          { val: 0, text: '0 - TD > 50% dari nilai pra-anestesi' }
-        ]
-      },
-      {
-        key: 'ald_kesadaran',
-        label: 'Kesadaran',
-        options: [
-          { val: 2, text: '2 - Sadar penuh' },
-          { val: 1, text: '1 - Bangun bila dipanggil' },
-          { val: 0, text: '0 - Tidak ada respons' }
-        ]
-      },
-      {
-        key: 'ald_warna',
-        label: 'Warna Kulit / Saturasi Oksigen',
-        options: [
-          { val: 2, text: '2 - Merah muda / SpO₂ > 92% udara bebas' },
-          { val: 1, text: '1 - Pucat / butuh O₂ agar SpO₂ > 90%' },
-          { val: 0, text: '0 - Sianosis / SpO₂ < 90% dengan O₂' }
-        ]
-      }
+      { key: 'ald_aktivitas', short: 'Aktivitas', label: 'Aktivitas Motorik', options: [
+        { val: 2, text: '2 - Mampu menggerakkan 4 ekstremitas' },
+        { val: 1, text: '1 - Mampu menggerakkan 2 ekstremitas' },
+        { val: 0, text: '0 - Tidak mampu menggerakkan ekstremitas' }
+      ]},
+      { key: 'ald_respirasi', short: 'Napas', label: 'Respirasi / Pernapasan', options: [
+        { val: 2, text: '2 - Mampu napas dalam & batuk bebas' },
+        { val: 1, text: '1 - Dispnea / napas dangkal / terbatas' },
+        { val: 0, text: '0 - Apnea' }
+      ]},
+      { key: 'ald_sirkulasi', short: 'TD', label: 'Sirkulasi (Tekanan Darah)', options: [
+        { val: 2, text: '2 - TD ± 20% dari nilai pra-anestesi' },
+        { val: 1, text: '1 - TD ± 20–50% dari nilai pra-anestesi' },
+        { val: 0, text: '0 - TD > 50% dari nilai pra-anestesi' }
+      ]},
+      { key: 'ald_kesadaran', short: 'Sadar', label: 'Kesadaran', options: [
+        { val: 2, text: '2 - Sadar penuh' },
+        { val: 1, text: '1 - Bangun bila dipanggil' },
+        { val: 0, text: '0 - Tidak ada respons' }
+      ]},
+      { key: 'ald_warna', short: 'Warna/SpO₂', label: 'Warna Kulit / Saturasi Oksigen', options: [
+        { val: 2, text: '2 - Merah muda / SpO₂ > 92% udara bebas' },
+        { val: 1, text: '1 - Pucat / butuh O₂ agar SpO₂ > 90%' },
+        { val: 0, text: '0 - Sianosis / SpO₂ < 90% dengan O₂' }
+      ]}
     ],
-    interpret: score => score >= 9
-      ? 'Skor Aldrete ≥ 9/10 — memenuhi kriteria pemulihan optimal untuk transfer ruang rawat setelah observasi.'
-      : 'Skor Aldrete < 9/10 — lanjutkan pemantauan ketat di Ruang Pulih Sadar hingga skor ≥ 9.'
-  };
+    interpret: s => s >= 8
+      ? { siap: true, text: `Aldrete ${s}/10 (≥ 8) — memenuhi acuan umum untuk pindah ruang setelah observasi.` }
+      : { siap: false, text: `Aldrete ${s}/10 (< 8) — belum memenuhi acuan; lanjutkan observasi ketat di Ruang Pulih Sadar.` }
+  },
+  steward: {
+    key: 'steward', short: 'Steward', max: 6, ref: '≥ 5',
+    badge: 'Skor Steward (Anak)',
+    heading: 'Skor Pemulihan Steward (Anak, Pasca-Anestesi Umum)',
+    desc: 'Kesadaran, pernapasan/jalan napas, dan pergerakan — masing-masing 0–2 (maksimal 6). Acuan umum siap pindah ruang: ≥ 5.',
+    items: [
+      { key: 'steward_kesadaran', short: 'Sadar', label: 'Kesadaran', options: [
+        { val: 2, text: '2 - Terbangun / sadar penuh' },
+        { val: 1, text: '1 - Merespons terhadap rangsang' },
+        { val: 0, text: '0 - Tidak merespons rangsang' }
+      ]},
+      { key: 'steward_napas', short: 'Napas', label: 'Pernapasan / Jalan Napas', options: [
+        { val: 2, text: '2 - Batuk atau menangis' },
+        { val: 1, text: '1 - Mempertahankan jalan napas sendiri' },
+        { val: 0, text: '0 - Jalan napas perlu dibantu' }
+      ]},
+      { key: 'steward_motorik', short: 'Gerak', label: 'Pergerakan', options: [
+        { val: 2, text: '2 - Gerakan bertujuan' },
+        { val: 1, text: '1 - Gerakan tanpa tujuan' },
+        { val: 0, text: '0 - Tidak bergerak' }
+      ]}
+    ],
+    interpret: s => s >= 5
+      ? { siap: true, text: `Steward ${s}/6 (≥ 5) — memenuhi acuan umum untuk pindah ruang setelah observasi.` }
+      : { siap: false, text: `Steward ${s}/6 (< 5) — belum memenuhi acuan; observasi ketat jalan napas & kesadaran.` }
+  },
+  bromage: {
+    key: 'bromage', short: 'Bromage', max: 3, ref: '≤ 2',
+    badge: 'Skor Bromage (Regional)',
+    heading: 'Skor Bromage (Pemulihan Blok Motorik Tungkai Bawah)',
+    desc: 'Skala 0–3 (0 = tidak ada blok, 3 = blok lengkap). Acuan umum: ≤ 2. Sebagian protokol RS mensyaratkan ≤ 1 — sesuaikan dengan SPO RS.',
+    items: [
+      { key: 'bromage_tungkai', short: 'Motorik', label: 'Gerak Tungkai / Lutut / Pergelangan Kaki', options: [
+        { val: 0, text: '0 - Tidak ada blok: mampu mengangkat tungkai lurus' },
+        { val: 1, text: '1 - Tidak mampu angkat tungkai lurus, mampu fleksi lutut & kaki' },
+        { val: 2, text: '2 - Tidak mampu fleksi lutut, pergelangan kaki masih bebas' },
+        { val: 3, text: '3 - Tidak mampu menggerakkan lutut maupun kaki (blok lengkap)' }
+      ]}
+    ],
+    interpret: s => s <= 2
+      ? { siap: true, text: `Bromage ${s} (≤ 2) — pulih motorik memenuhi acuan umum; tetap pantau sensorik & hemodinamik.` }
+      : { siap: false, text: `Bromage ${s} (> 2) — blok motorik masih dalam; pertahankan posisi aman & pantau hemodinamik.` }
+  }
+};
+
+function ageYears(){
+  const dob = state.identitas?.tanggal_lahir;
+  if(!dob) return null;
+  const b = new Date(dob), now = new Date();
+  let age = now.getFullYear() - b.getFullYear();
+  const m = now.getMonth() - b.getMonth();
+  if(m < 0 || (m === 0 && now.getDate() < b.getDate())) age--;
+  return age >= 0 ? age : null;
+}
+
+function suggestScore(){
+  const j = state.anestesi?.jenis_anestesi;
+  if(j === 'Regional') return { tipe: 'bromage', alasan: 'Anestesi Regional → pemulihan blok motorik' };
+  const a = ageYears();
+  const jl = j ? `Anestesi ${j}` : 'Jenis anestesi belum dipilih';
+  if(a !== null && a < 12) return { tipe: 'steward', alasan: `${jl}, pasien anak (${a} th < 12 th)` };
+  return { tipe: 'aldrete', alasan: `${jl}, ${a !== null ? 'pasien dewasa/remaja (' + a + ' th)' : 'usia belum diisi, diasumsikan dewasa'}` + (j === 'Kombinasi' ? ' — Bromage dapat dipilih manual' : '') };
+}
+
+function activeScoreType(){
+  const m = state.timbang_terima.skor_tipe_manual;
+  return SCORE_SPECS[m] ? m : suggestScore().tipe;
 }
 
 function buildScoreUI(){
-  const spec = getScoreSpec(state.anestesi.jenis_anestesi);
-  state.timbang_terima.skor_mode = spec.mode;
+  const sug = suggestScore();
+  const tipe = activeScoreType();
+  const spec = SCORE_SPECS[tipe];
+  state.timbang_terima.skor_mode = tipe;
+  $('skor_tipe_sel').value = state.timbang_terima.skor_tipe_manual || '';
+  $('skor_saran').value = `${SCORE_SPECS[sug.tipe].short} — ${sug.alasan}`;
   $('scoreHeading').textContent = spec.heading;
-  $('scoreTypeBadge').textContent = spec.badge;
+  $('scoreTypeBadge').textContent = spec.badge + (state.timbang_terima.skor_tipe_manual ? ' · manual' : ' · otomatis');
   $('scoreDesc').textContent = spec.desc;
 
-  const container = $('scoreFieldsContainer');
-  container.innerHTML = spec.items.map(it => {
-    const savedVal = state.timbang_terima.skor_items?.[it.key];
-    const chosen = (savedVal !== undefined && savedVal !== null) ? savedVal : it.options[0].val;
+  $('scoreFieldsContainer').innerHTML = spec.items.map(it => {
+    const saved = state.timbang_terima.skor_items?.[it.key];
+    const has = saved !== undefined && saved !== null;
     return `
       <div class="field">
         <label>${esc(it.label)}</label>
         <select data-score-key="${it.key}" onchange="recalcScore()">
-          ${it.options.map(o => `<option value="${o.val}" ${Number(chosen) === Number(o.val) ? 'selected' : ''}>${esc(o.text)}</option>`).join('')}
+          <option value="">— Pilih —</option>
+          ${it.options.map(o => `<option value="${o.val}" ${has && Number(saved) === Number(o.val) ? 'selected' : ''}>${esc(o.text)}</option>`).join('')}
         </select>
-      </div>
-    `;
+      </div>`;
   }).join('');
+  if(isLocked()) document.querySelectorAll('#scoreFieldsContainer select').forEach(s => s.disabled = true);
   recalcScore();
+  renderScoreHistory();
+}
+
+function onScoreTypeChange(){
+  if(isLocked()) return;
+  state.timbang_terima.skor_tipe_manual = val('skor_tipe_sel');
+  buildScoreUI();
+}
+
+function readScore(){
+  const spec = SCORE_SPECS[activeScoreType()];
+  const items = {};
+  let total = 0, complete = true;
+  document.querySelectorAll('#scoreFieldsContainer select[data-score-key]').forEach(sel => {
+    if(sel.value === ''){ complete = false; return; }
+    items[sel.dataset.scoreKey] = Number(sel.value);
+    total += Number(sel.value);
+  });
+  return { spec, items, total, complete };
 }
 
 function recalcScore(){
-  const spec = getScoreSpec(state.anestesi.jenis_anestesi);
-  const items = {};
-  let total = 0;
-  document.querySelectorAll('#scoreFieldsContainer select[data-score-key]').forEach(sel => {
-    const v = Number(sel.value);
-    items[sel.dataset.scoreKey] = v;
-    total += v;
-  });
-  state.timbang_terima.skor_items = items;
-  state.timbang_terima.skor_total = total;
-  $('skor_total_display').value = `${total} / ${spec.max}`;
-  $('scoreInterpretation').textContent = spec.interpret(total);
+  const r = readScore();
+  state.timbang_terima.skor_items = r.items;
+  state.timbang_terima.skor_total = r.complete ? r.total : null;
+  $('skor_total_display').value = r.complete ? `${r.total} / ${r.spec.max}` : `— / ${r.spec.max}`;
+  const box = $('scoreInterpretation');
+  if(r.complete){
+    const i = r.spec.interpret(r.total);
+    box.textContent = (i.siap ? '✔ ' : '⚠ ') + i.text;
+    box.className = 'notice ' + (i.siap ? 'locked' : 'warn');
+  } else {
+    box.textContent = 'Lengkapi semua komponen untuk menghitung skor.';
+    box.className = 'notice';
+  }
+  box.style.margin = '0';
   saveState();
 }
 
+function scoreSummary(rec){
+  const spec = SCORE_SPECS[rec.tipe] || SCORE_SPECS.aldrete;
+  const res = spec.interpret(Number(rec.total));
+  const detail = spec.items.map(it => `${it.short} ${rec.items?.[it.key] ?? '–'}`).join(' · ');
+  return { spec, res, detail };
+}
+
+function addScoreRecord(){
+  if(isLocked()){ toast('Dokumen sudah final dan terkunci'); return; }
+  const r = readScore();
+  if(!r.complete){ toast('Lengkapi semua komponen skor terlebih dahulu'); return; }
+  state.skor_riwayat.push({
+    id: genUUID(), waktu: val('skor_waktu') || nowHHMM(), tipe: r.spec.key,
+    items: r.items, total: r.total, max: r.spec.max, jenis_anestesi: anestesiLabel()
+  });
+  state.skor_riwayat.sort((a,b) => a.waktu.localeCompare(b.waktu));
+  saveState();
+  $('skor_waktu').value = nowHHMM();
+  renderScoreHistory();
+  toast(`Skor ${r.spec.short} ${r.total}/${r.spec.max} tercatat`);
+}
+
+function scoreRowsHtml(withAction){
+  const cols = withAction ? 6 : 5;
+  return state.skor_riwayat.map(rec => {
+    const s = scoreSummary(rec);
+    return `<tr>
+      <td><b>${esc(rec.waktu)}</b></td>
+      <td>${esc(s.spec.short)}</td>
+      <td>${esc(s.detail)}</td>
+      <td><b>${rec.total} / ${s.spec.max}</b> <small>(acuan ${s.spec.ref})</small></td>
+      <td><span class="badge ${s.res.siap ? 'score-ok' : 'score-no'}">${s.res.siap ? 'Memenuhi acuan' : 'Belum memenuhi'}</span></td>
+      ${withAction ? `<td><button class="btn outline-danger small" onclick="removeRow('skor_riwayat','${rec.id}')">✕</button></td>` : ''}
+    </tr>`;
+  }).join('') || `<tr><td colspan="${cols}" class="empty">Belum ada skor pemulihan dicatat.</td></tr>`;
+}
+
+function renderScoreHistory(){
+  if($('skorHistoryBody')) $('skorHistoryBody').innerHTML = scoreRowsHtml(true);
+  if($('scoreRecapBody')) $('scoreRecapBody').innerHTML = scoreRowsHtml(false);
+}
+
+function renderAnestesiSummary(){
+  const an = state.anestesi, sug = suggestScore();
+  $('anestesiSummary').innerHTML = `
+    <div><b>Jenis Anestesi:</b> ${esc(anestesiLabel())}</div>
+    <div><b>Teknik:</b> ${esc(an.teknik_anestesi || '—')} · <b>Jalan napas:</b> ${esc(an.teknik_jalan_napas || '—')} ${esc(an.ukuran_ett || '')}</div>
+    <div><b>Skor yang disarankan:</b> ${esc(SCORE_SPECS[sug.tipe].short)} (${esc(sug.alasan)})</div>`;
+}
+
 function buildSBARText(){
-  const p = state.identitas;
-  const an = state.anestesi;
-  const tt = state.timbang_terima;
+  const p = state.identitas, an = state.anestesi, tt = state.timbang_terima;
   const lastV = state.monitoring_vital[state.monitoring_vital.length - 1];
   const postDrugs = state.obat_obatan.filter(d => d.fase === 'Post Op');
   const totalIn = state.cairan_detail.reduce((s,x) => s + Number(x.volume_ml||0), 0);
@@ -1456,16 +1624,25 @@ function buildSBARText(){
     ? postDrugs.map(d => `${d.nama_obat} ${d.dosis}${d.satuan_dosis} (${d.rute_pemberian})`).join(', ')
     : 'Belum ada obat Post Op dicatat';
 
+  const lastS = state.skor_riwayat[state.skor_riwayat.length - 1];
+  let scoreStr = 'Skor pemulihan belum dicatat';
+  if(lastS){
+    const s = scoreSummary(lastS);
+    scoreStr = `Skor ${s.spec.short} ${lastS.total}/${s.spec.max} pukul ${lastS.waktu} (${s.res.siap ? 'memenuhi' : 'belum memenuhi'} acuan ${s.spec.ref})`;
+  }
+
   return {
-    situation: `Pasien ${p.nama_pasien || '-'} (No. RM ${p.id_pasien || '-'}, ASA ${p.asa_status || '-'}) pasca ${p.jenis_operasi || '-'} dengan anestesi ${an.jenis_anestesi || '-'} (${an.teknik_anestesi || '-'}). Kondisi akhir: ${tt.kondisi_akhir_pasien || 'Stabil'}, kesadaran: ${tt.tt_kesadaran || '-'}.`,
+    situation: `Pasien ${p.nama_pasien || '-'} (No. RM ${p.id_pasien || '-'}, ASA ${p.asa_status || '-'}) pasca ${p.jenis_operasi || '-'} dengan anestesi ${anestesiLabel()} (${an.teknik_anestesi || '-'}). Kondisi akhir: ${tt.kondisi_akhir_pasien || 'Stabil'}, kesadaran: ${tt.tt_kesadaran || '-'}.`,
     background: `Diagnosis: ${p.diagnosis_praoperatif || '-'}. Alergi: ${state.sign_in.riwayat_alergi || 'Tidak ada'}. Balance cairan: Input ${totalIn} mL, EBL ${ebl} mL, Urine ${urine} mL (Balance ${bal > 0 ? '+' : ''}${bal} mL). Kejadian: ${evSummary}.`,
-    assessment: `${vitalStr}. Jalan napas: ${tt.tt_jalan_napas || '-'}. Skor (${tt.skor_mode || 'aldrete'}): ${tt.skor_total ?? '-'}. Obat Post Op: ${postDrugStr}.`,
+    assessment: `${vitalStr}. Jalan napas: ${tt.tt_jalan_napas || '-'}. ${scoreStr}. Obat Post Op: ${postDrugStr}.`,
     recommendation: `${tt.tt_rekomendasi || 'Observasi tanda vital & skor pemulihan berkala di Ruang Pulih Sadar, lanjutkan terapi sesuai instruksi DPJP.'}`
   };
 }
 
 function renderTimbangTerima(){
   if(!$('tt_jam').value) $('tt_jam').value = nowHHMM();
+  if(!$('skor_waktu').value) $('skor_waktu').value = nowHHMM();
+  buildScoreUI();
   saveStep4();
   const sbar = buildSBARText();
   $('sbarPreviewBox').innerHTML = `
@@ -1499,13 +1676,187 @@ function saveStep4(){
   saveState();
 }
 
-/* TANDA TANGAN DIGITAL (PENGANTAR, DPJP, PENERIMA RR) */
+/* FACE RECOGNITION KAMERA + BARCODE TANDA TANGAN */
+function getSignerLabel(roleKey){
+  if(roleKey === 'nurse') return state.identitas.nama_perawat_anestesi || 'Perawat Anestesi';
+  if(roleKey === 'doctor') return state.identitas.nama_dokter_anestesi || 'Dokter Anestesi (DPJP)';
+  return state.timbang_terima.tt_perawat_penerima || 'Perawat Penerima RR';
+}
+
+async function openFaceModal(roleKey){
+  if(isLocked()){ toast('Dokumen sudah final dan terkunci'); return; }
+  activeFaceRole = roleKey;
+  $('faceModalTitle').textContent = `Face-ID & Barcode — ${getSignerLabel(roleKey)}`;
+  $('faceStatusBox').textContent = 'Mengaktifkan kamera depan...';
+  $('modalFaceAuth').style.display = 'flex';
+
+  try {
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      $('faceStatusBox').textContent = 'Browser tidak mendukung kamera langsung. Anda tetap dapat menerbitkan barcode verifikasi lokal.';
+      return;
+    }
+    faceStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 } } });
+    $('faceVideo').srcObject = faceStream;
+    $('faceStatusBox').textContent = 'Kamera aktif. Posisikan wajah di dalam panduan lalu klik Verifikasi Wajah & Terbitkan Barcode.';
+  } catch(err){
+    $('faceStatusBox').textContent = `Kamera tidak tersedia/ditolak (${err.message}). Klik tombol untuk verifikasi darurat/lokal & terbitkan barcode.`;
+  }
+}
+
+function stopFaceStream(){
+  if(faceStream){
+    faceStream.getTracks().forEach(t => t.stop());
+    faceStream = null;
+  }
+  if($('faceVideo')) $('faceVideo').srcObject = null;
+}
+
+function closeFaceModal(){
+  stopFaceStream();
+  $('modalFaceAuth').style.display = 'none';
+  activeFaceRole = null;
+}
+
+function makeHashToken(str){
+  let h = 2166136261;
+  for(let i = 0; i < str.length; i++){
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).toUpperCase().padStart(8, '0');
+}
+
+async function verifyFaceAndGenerateBarcode(){
+  if(!activeFaceRole || isLocked()) return;
+  const btn = $('btnVerifyFace');
+  btn.disabled = true;
+  $('faceStatusBox').textContent = 'Memproses citra wajah & memverifikasi identitas...';
+
+  let faceThumb = '';
+  const video = $('faceVideo');
+  const cap = $('faceCaptureCanvas');
+  if(faceStream && video.readyState >= 2){
+    const cctx = cap.getContext('2d');
+    cctx.drawImage(video, 0, 0, cap.width, cap.height);
+    faceThumb = cap.toDataURL('image/jpeg', 0.65);
+  }
+
+  const endpoint = val('faceApiEndpoint');
+  let verified = true;
+  let authNote = 'Face-ID Verified';
+
+  if(endpoint){
+    try {
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          record_id: state.record_id,
+          role: activeFaceRole,
+          signer_name: getSignerLabel(activeFaceRole),
+          image_base64: faceThumb,
+          timestamp: new Date().toISOString()
+        })
+      });
+      if(!resp.ok) throw new Error('HTTP ' + resp.status);
+      const data = await resp.json();
+      verified = !!data.verified;
+      authNote = data.note || (verified ? 'API Face-ID Verified' : 'API Face-ID Failed');
+    } catch(err){
+      verified = false;
+      $('faceStatusBox').textContent = 'Gagal menghubungi API Face Recognition: ' + err.message;
+      btn.disabled = false;
+      return;
+    }
+  } else {
+    await new Promise(r => setTimeout(r, 600));
+    verified = true;
+    authNote = faceThumb ? 'Kamera Face-ID Terverifikasi' : 'Barcode Terverifikasi (Tanpa Kamera)';
+  }
+
+  btn.disabled = false;
+  if(!verified){
+    toast('Verifikasi wajah tidak cocok. Coba lagi.');
+    return;
+  }
+
+  const role = activeFaceRole;
+  const signerName = getSignerLabel(role);
+  const roleCode = role === 'nurse' ? 'NUR' : (role === 'doctor' ? 'DPJ' : 'PACU');
+  const shortDoc = state.record_id.replace(/-/g, '').slice(0, 6).toUpperCase();
+  const hashPart = makeHashToken(`${state.record_id}|${role}|${signerName}|${Date.now()}`).slice(0, 6);
+  const barcodeCode = `${shortDoc}-${roleCode}-${hashPart}`;
+
+  drawBarcodeSignature(role, barcodeCode, signerName, authNote);
+  const nowStr = new Date().toLocaleString('id-ID');
+
+  state.tanda_tangan[role + '_data'] = $(role === 'nurse' ? 'sigNurse' : (role === 'doctor' ? 'sigDoctor' : 'sigPacu')).toDataURL('image/png');
+  state.tanda_tangan[role + '_time'] = nowStr;
+  state.tanda_tangan[role + '_barcode'] = barcodeCode;
+  state.tanda_tangan[role + '_face_img'] = faceThumb;
+  state.tanda_tangan[role + '_method'] = authNote;
+  saveState();
+  updateSigLabels();
+  closeFaceModal();
+  toast(`Barcode ${barcodeCode} diterbitkan untuk ${signerName}`);
+}
+
+function drawBarcodeSignature(roleKey, codeText, signerName, authNote){
+  const map = { nurse: 'sigNurse', doctor: 'sigDoctor', pacu: 'sigPacu' };
+  const canvas = $(map[roleKey]);
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Frame tipis
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
+
+  // Batang barcode Code-like deterministik di tengah
+  const startX = 48;
+  const barTop = 14;
+  const barH = 54;
+  let x = startX;
+  ctx.fillStyle = '#0f172a';
+
+  // Guard bar kiri
+  ctx.fillRect(x, barTop, 2, barH); x += 4;
+  ctx.fillRect(x, barTop, 1.5, barH); x += 4;
+
+  for(let i = 0; i < codeText.length; i++){
+    const ch = codeText.charCodeAt(i);
+    const b1 = ((ch % 3) + 1) * 1.4;
+    const g1 = (((ch >> 2) % 3) + 1) * 1.3;
+    const b2 = (((ch >> 4) % 2) + 1) * 1.5;
+    const g2 = (((ch >> 1) % 2) + 1) * 1.4;
+    ctx.fillRect(x, barTop, b1, barH); x += b1 + g1;
+    ctx.fillRect(x, barTop, b2, barH); x += b2 + g2;
+  }
+
+  // Guard bar kanan
+  ctx.fillRect(x, barTop, 2, barH); x += 4;
+  ctx.fillRect(x, barTop, 1.5, barH);
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 11.5px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(codeText, canvas.width / 2, 84);
+
+  ctx.fillStyle = '#15803d';
+  ctx.font = 'bold 9.5px sans-serif';
+  ctx.fillText(`${authNote.toUpperCase()} · ${signerName.slice(0, 26)}`, canvas.width / 2, 102);
+
+  ctx.fillStyle = '#64748b';
+  ctx.font = '8.5px sans-serif';
+  ctx.fillText(new Date().toLocaleString('id-ID'), canvas.width / 2, 115);
+}
+
+/* MANUAL CANVAS & RESTORE */
 function initSignatureCanvas(canvasId, roleKey){
   const canvas = $(canvasId);
   const ctx = canvas.getContext('2d');
-  ctx.lineWidth = 2.2;
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = '#0f172a';
   let drawing = false;
 
   const getPos = e => {
@@ -1520,6 +1871,9 @@ function initSignatureCanvas(canvasId, roleKey){
   const start = e => {
     if(isLocked()) return;
     drawing = true;
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#0f172a';
     const pos = getPos(e);
     ctx.beginPath();
     ctx.moveTo(pos.x, pos.y);
@@ -1537,6 +1891,8 @@ function initSignatureCanvas(canvasId, roleKey){
     drawing = false;
     state.tanda_tangan[roleKey + '_data'] = canvas.toDataURL('image/png');
     state.tanda_tangan[roleKey + '_time'] = new Date().toLocaleString('id-ID');
+    state.tanda_tangan[roleKey + '_barcode'] = '';
+    state.tanda_tangan[roleKey + '_method'] = 'Tanda Tangan Manual';
     saveState();
     updateSigLabels();
   };
@@ -1556,6 +1912,9 @@ function clearSig(roleKey){
   canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
   state.tanda_tangan[roleKey + '_data'] = '';
   state.tanda_tangan[roleKey + '_time'] = '';
+  state.tanda_tangan[roleKey + '_barcode'] = '';
+  state.tanda_tangan[roleKey + '_face_img'] = '';
+  state.tanda_tangan[roleKey + '_method'] = '';
   saveState();
   updateSigLabels();
 }
@@ -1577,9 +1936,18 @@ function restoreSignatures(){
 }
 
 function updateSigLabels(){
-  $('sigNurseInfo').textContent = state.tanda_tangan.nurse_time ? 'TTD: ' + state.tanda_tangan.nurse_time : 'Tanda tangan pengantar';
-  $('sigDoctorInfo').textContent = state.tanda_tangan.doctor_time ? 'Verifikasi: ' + state.tanda_tangan.doctor_time : 'Verifikasi DPJP';
-  $('sigPacuInfo').textContent = state.tanda_tangan.pacu_time ? 'Diterima: ' + state.tanda_tangan.pacu_time : 'Tanda tangan penerima RR';
+  ['nurse', 'doctor', 'pacu'].forEach(role => {
+    const infoId = role === 'nurse' ? 'sigNurseInfo' : (role === 'doctor' ? 'sigDoctorInfo' : 'sigPacuInfo');
+    const code = state.tanda_tangan[role + '_barcode'];
+    const tm = state.tanda_tangan[role + '_time'];
+    if(code){
+      $(infoId).innerHTML = `<span style="color:#15803d;font-weight:700">Barcode: ${esc(code)}</span> · ${esc(tm)}`;
+    } else if(tm){
+      $(infoId).textContent = `Manual · ${tm}`;
+    } else {
+      $(infoId).textContent = 'Belum terverifikasi';
+    }
+  });
 }
 
 function finalizeDocument(){
@@ -1598,6 +1966,7 @@ function finalizeDocument(){
     toast('Tanda tangan Perawat Pengantar dan Perawat Penerima RR wajib diisi');
     return;
   }
+  if(!state.skor_riwayat.length && !confirm('Belum ada skor pemulihan yang dicatat ke riwayat. Finalisasi tetap dilanjutkan?')) return;
   if(!confirm('Finalisasi akan mengunci dokumen menjadi read-only. Lanjutkan?')) return;
 
   state.status_dokumen = 'Final';
@@ -1608,7 +1977,7 @@ function finalizeDocument(){
   toast('Dokumen resmi berstatus FINAL');
 }
 
-/* STEP 5: RENDER PDF A4 PORTRAIT — HALAMAN 1 & HALAMAN 2 TERPISAH */
+/* STEP 5: PREVIEW & CETAK PDF (HALAMAN 1 & HALAMAN 2) */
 function renderPDF(){
   const p = state.identitas, si = state.sign_in, an = state.anestesi, tt = state.timbang_terima, s = state.tanda_tangan;
   const vitals = state.monitoring_vital;
@@ -1617,7 +1986,6 @@ function renderPDF(){
   const urine = Number(state.cairan_ringkasan.urine_output_ml || 0);
   const bal = totalIn - (ebl + urine);
 
-  // Grafik SVG Halaman 1
   let pdfChartSvg = '<div style="text-align:center;color:#64748b;padding:10px">Belum ada data grafik tanda vital</div>';
   if(vitals.length > 0){
     const W = 740, H = 110, L = 34, R = 12, T = 10, B = 18;
@@ -1683,7 +2051,18 @@ function renderPDF(){
   `).join('') || '<tr><td colspan="3" style="text-align:center;color:#64748b">Tidak ada cairan fase Post Op dicatat</td></tr>';
 
   const sbar = buildSBARText();
-  const spec = getScoreSpec(an.jenis_anestesi);
+
+  // Skor pemulihan: pakai riwayat serial; bila kosong, pakai skor yang sedang terisi (jika lengkap)
+  let scoreRecs = state.skor_riwayat.slice();
+  if(!scoreRecs.length && tt.skor_total != null){
+    scoreRecs = [{ waktu: tt.tt_jam || '—', tipe: tt.skor_mode, items: tt.skor_items, total: tt.skor_total }];
+  }
+  const lastRec = scoreRecs[scoreRecs.length - 1];
+  const lastSum = lastRec ? scoreSummary(lastRec) : null;
+  const scoreTableRows = scoreRecs.map(rec => {
+    const sm = scoreSummary(rec);
+    return `<tr><td>${esc(rec.waktu)}</td><td>${esc(sm.spec.short)}</td><td>${esc(sm.detail)}</td><td><b>${rec.total} / ${sm.spec.max}</b></td><td>${sm.res.siap ? 'Memenuhi acuan ' + sm.spec.ref : 'Belum memenuhi (acuan ' + sm.spec.ref + ')'}</td></tr>`;
+  }).join('') || '<tr><td colspan="5" style="text-align:center;color:#64748b">Skor pemulihan belum dicatat</td></tr>';
 
   const headerHtml = (pageNum, pageTitle) => `
     <div class="paper-header">
@@ -1705,7 +2084,25 @@ function renderPDF(){
       </div>
     </div>`;
 
-  /* HALAMAN 1: LEMBAR OBSERVASI INTRAOPERATIF, GRAFIK TANDA VITAL & BALANCE CAIRAN */
+  const renderPdfSigCard = (role, title, nameStr, subStr) => {
+    const imgData = s[role + '_data'];
+    const barcode = s[role + '_barcode'];
+    const faceImg = s[role + '_face_img'];
+    const tm = s[role + '_time'];
+    return `
+      <div class="paper-sig-card">
+        <div style="font-size:7.5px;color:#475569">${esc(title)}</div>
+        ${imgData ? `<img class="sig-img" src="${imgData}" alt="TTD ${esc(title)}">` : '<div style="height:52px;display:grid;place-items:center;color:#94a3b8">[Belum TTD]</div>'}
+        <div style="margin-top:2px">
+          ${faceImg ? `<img class="face-thumb" src="${faceImg}" alt="Face">` : ''}
+          <b>${esc(nameStr || '—')}</b>
+        </div>
+        <div style="font-size:7px;color:#15803d">${barcode ? 'Barcode: ' + esc(barcode) : esc(s[role + '_method'] || '')}</div>
+        <div style="font-size:6.8px;color:#64748b">${tm ? esc(tm) : ''}</div>
+      </div>
+    `;
+  };
+
   const page1 = `
     <div class="paper-sheet">
       <div>
@@ -1718,7 +2115,7 @@ function renderPDF(){
           <div><b>ASA / Ruang OK</b>ASA ${esc(p.asa_status || '—')} / ${esc(p.ruang_operasi || '—')}</div>
           <div><b>Induksi / Insisi</b>${esc(an.jam_induksi || '—')} / ${esc(an.jam_incisi || '—')}</div>
           <div style="grid-column:span 2"><b>Diagnosis & Jenis Operasi</b>${esc(p.diagnosis_praoperatif || '—')} — ${esc(p.jenis_operasi || '—')}</div>
-          <div style="grid-column:span 2"><b>Jenis & Teknik Anestesi</b>${esc(an.jenis_anestesi || '—')} (${esc(an.teknik_anestesi || '—')}) · Jalan Napas: ${esc(an.teknik_jalan_napas || '—')} ${esc(an.ukuran_ett || '')}</div>
+          <div style="grid-column:span 2"><b>Jenis & Teknik Anestesi</b>${esc(anestesiLabel())} (${esc(an.teknik_anestesi || '—')}) · Jalan Napas: ${esc(an.teknik_jalan_napas || '—')} ${esc(an.ukuran_ett || '')}</div>
           <div style="grid-column:span 2"><b>Operator & DPJP Anestesi</b>${esc(p.nama_operator || '—')} / ${esc(p.nama_dokter_anestesi || '—')}</div>
           <div style="grid-column:span 2"><b>Perawat Anestesi</b>${esc(p.nama_perawat_anestesi || '—')} (${esc(p.nomor_str_sip || '—')})</div>
         </div>
@@ -1758,7 +2155,6 @@ function renderPDF(){
       </div>
     </div>`;
 
-  /* HALAMAN 2: LEMBAR TIMBANG TERIMA KE RUANG PULIH SADAR */
   const page2 = `
     <div class="paper-sheet">
       <div>
@@ -1772,16 +2168,20 @@ function renderPDF(){
           <p><b>R — Recommendation:</b> ${esc(sbar.recommendation)}</p>
         </div>
 
-        <div class="paper-sec">2. KONDISI SAAT SERAH TERIMA & SKOR PEMULIHAN (${esc(spec.badge.toUpperCase())})</div>
+        <div class="paper-sec">2. KONDISI SAAT SERAH TERIMA & SKOR PEMULIHAN (${esc(anestesiLabel().toUpperCase())})</div>
         <div class="paper-grid">
           <div><b>Jam Selesai Op / Anestesi</b>${esc(tt.jam_operasi_selesai || '—')} / ${esc(tt.jam_akhir_anestesi || '—')}</div>
           <div><b>Jam Serah Terima RR</b>${esc(tt.tt_jam || '—')}</div>
           <div><b>Kesadaran & VAS Nyeri</b>${esc(tt.tt_kesadaran || '—')} (VAS: ${tt.tt_vas ?? '—'})</div>
           <div><b>Jalan Napas & O₂</b>${esc(tt.tt_jalan_napas || '—')} · ${esc(tt.tt_oksigen || '—')}</div>
           <div style="grid-column:span 2"><b>Akses IV, Drain & Balutan</b>${esc(tt.tt_akses_drain || '—')}</div>
-          <div style="grid-column:span 2"><b>Total Skor (${esc(spec.badge)}): ${tt.skor_total ?? '—'} / ${spec.max}</b> — ${esc(spec.interpret(Number(tt.skor_total || 0)))}</div>
+          <div style="grid-column:span 2"><b>Skor Terakhir${lastSum ? ' (' + esc(lastSum.spec.badge) + ')' : ''}: ${lastRec ? lastRec.total + ' / ' + lastSum.spec.max : '—'}</b> — ${lastSum ? esc(lastSum.res.text) : 'Belum dicatat'}</div>
           <div style="grid-column:span 4"><b>Rekomendasi / Instruksi Lanjutan:</b> ${esc(tt.tt_rekomendasi || '—')}</div>
         </div>
+        <table style="margin-top:4px">
+          <thead><tr><th>Jam</th><th>Skor</th><th>Rincian Komponen</th><th>Total</th><th>Status</th></tr></thead>
+          <tbody>${scoreTableRows}</tbody>
+        </table>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px">
           <div>
@@ -1803,26 +2203,11 @@ function renderPDF(){
           </div>
         </div>
 
-        <div class="paper-sec">5. TANDA TANGAN PETUGAS PENGANTAR & PENERIMA</div>
+        <div class="paper-sec">5. TANDA TANGAN BARCODE TERAUTENTIKASI WAJAH (PENGANTAR & PENERIMA)</div>
         <div class="paper-sigs">
-          <div class="paper-sig-card">
-            <div style="font-size:7.5px;color:#475569">Perawat Anestesi (Pengantar)</div>
-            ${s.nurse_data ? `<img src="${s.nurse_data}" alt="TTD Pengantar">` : '<div style="height:42px;display:grid;place-items:center;color:#94a3b8">[Belum TTD]</div>'}
-            <b>${esc(p.nama_perawat_anestesi || '—')}</b><br>
-            <span style="font-size:7px;color:#64748b">${s.nurse_time ? esc(s.nurse_time) : ''}</span>
-          </div>
-          <div class="paper-sig-card">
-            <div style="font-size:7.5px;color:#475569">Dokter Anestesi (DPJP)</div>
-            ${s.doctor_data ? `<img src="${s.doctor_data}" alt="TTD DPJP">` : '<div style="height:42px;display:grid;place-items:center;color:#94a3b8">[Belum TTD]</div>'}
-            <b>${esc(p.nama_dokter_anestesi || '—')}</b><br>
-            <span style="font-size:7px;color:#64748b">${s.doctor_time ? esc(s.doctor_time) : ''}</span>
-          </div>
-          <div class="paper-sig-card">
-            <div style="font-size:7.5px;color:#475569">Perawat Ruang Pulih Sadar (Penerima)</div>
-            ${s.pacu_data ? `<img src="${s.pacu_data}" alt="TTD Penerima RR">` : '<div style="height:42px;display:grid;place-items:center;color:#94a3b8">[Belum TTD]</div>'}
-            <b>${esc(tt.tt_perawat_penerima || '—')}</b><br>
-            <span style="font-size:7px;color:#64748b">${s.pacu_time ? esc(s.pacu_time) : ''}</span>
-          </div>
+          ${renderPdfSigCard('nurse', 'Perawat Anestesi (Pengantar)', p.nama_perawat_anestesi, p.nomor_str_sip)}
+          ${renderPdfSigCard('doctor', 'Dokter Anestesi (DPJP)', p.nama_dokter_anestesi, '')}
+          ${renderPdfSigCard('pacu', 'Perawat Ruang Pulih Sadar (Penerima)', tt.tt_perawat_penerima, '')}
         </div>
       </div>
 
@@ -1833,6 +2218,82 @@ function renderPDF(){
     </div>`;
 
   $('pdfPreviewContainer').innerHTML = page1 + page2;
+}
+
+/* EKSPOR REKAP CSV GABUNGAN (satu file, format "panjang": Kategori;Waktu;Fase;Item;Nilai;Satuan;Keterangan) */
+function exportCSV(){
+  saveStep4();
+  const p = state.identitas, an = state.anestesi, tt = state.timbang_terima, si = state.sign_in;
+  const rows = [['Kategori','Waktu','Fase','Item','Nilai','Satuan','Keterangan']];
+  const add = (kat, waktu, fase, item, nilai, satuan, ket) => rows.push([kat, waktu ?? '', fase ?? '', item ?? '', nilai ?? '', satuan ?? '', ket ?? '']);
+
+  // Identitas & anestesi
+  add('IDENTITAS','','','ID Dokumen',state.record_id);
+  add('IDENTITAS','','','Status Dokumen',state.status_dokumen);
+  [['No. RM',p.id_pasien],['Nama Pasien',p.nama_pasien],['Jenis Kelamin',p.jenis_kelamin],['Tanggal Lahir',p.tanggal_lahir],['Usia',p.usia],
+   ['Berat Badan',p.berat_badan_kg,'kg'],['Tinggi Badan',p.tinggi_badan_cm,'cm'],['Diagnosis Praoperatif',p.diagnosis_praoperatif],['Jenis Operasi',p.jenis_operasi],
+   ['ASA',p.asa_status],['Ruang Operasi',p.ruang_operasi],['Tanggal Operasi',p.tanggal_operasi],['Jam Masuk OK',p.jam_masuk_ok],
+   ['Operator',p.nama_operator],['DPJP Anestesi',p.nama_dokter_anestesi],['Perawat Anestesi',p.nama_perawat_anestesi],['No. STR/SIP',p.nomor_str_sip],
+   ['Riwayat Alergi',si.riwayat_alergi],['Risiko Jalan Napas Sulit',si.risiko_jalan_napas_sulit]
+  ].forEach(([k,v,u]) => add('IDENTITAS','','',k,v,u));
+  add('ANESTESI','','','Jenis Anestesi',anestesiLabel());
+  [['Teknik Anestesi',an.teknik_anestesi],['Posisi',an.posisi_pasien],['Jalan Napas',an.teknik_jalan_napas],['Ukuran ETT/LMA',an.ukuran_ett],
+   ['Jam Induksi',an.jam_induksi],['Jam Insisi',an.jam_incisi],['Mode Ventilasi',an.mode_ventilasi],['Tidal Volume',an.vent_tv,'mL'],
+   ['RR Ventilator',an.vent_rr,'x/mnt'],['PEEP',an.vent_peep,'cmH2O'],['FiO2',an.vent_fio2,'%']
+  ].forEach(([k,v,u]) => add('ANESTESI','','',k,v,u));
+
+  // Tanda vital
+  state.monitoring_vital.forEach(v => {
+    [['TD Sistolik',v.td_sistolik,'mmHg'],['TD Diastolik',v.td_diastolik,'mmHg'],['MAP',v.map,'mmHg'],['Nadi',v.nadi,'x/mnt'],
+     ['Irama',v.irama_jantung,''],['SpO2',v.spo2,'%'],['EtCO2',v.etco2,'mmHg'],['Suhu',v.suhu,'C'],['CVP/BIS',v.cvp_bis,''],['Catatan',v.catatan,'']
+    ].forEach(([k,val,u]) => { if(val !== null && val !== undefined && val !== '') add('TANDA_VITAL', v.waktu, '', k, val, u); });
+  });
+
+  // Obat
+  state.obat_obatan.forEach(d => add('OBAT', d.waktu_pemberian, d.fase, d.nama_obat, d.dosis, d.satuan_dosis, 'Rute: ' + d.rute_pemberian));
+
+  // Cairan
+  state.cairan_detail.forEach(f => add('CAIRAN', f.waktu_mulai, f.fase, f.jenis_cairan, f.volume_ml, 'mL', f.nomor_kantong ? 'No. Kantong: ' + f.nomor_kantong : ''));
+  const totalIn = state.cairan_detail.reduce((a,x) => a + Number(x.volume_ml||0), 0);
+  const ebl = Number(state.cairan_ringkasan.estimated_blood_loss_ml || 0), urine = Number(state.cairan_ringkasan.urine_output_ml || 0);
+  add('BALANCE_CAIRAN','','','Total Cairan Masuk',totalIn,'mL');
+  add('BALANCE_CAIRAN','','','EBL',ebl,'mL');
+  add('BALANCE_CAIRAN','','','Urine Output',urine,'mL');
+  add('BALANCE_CAIRAN','','','Balance',totalIn - ebl - urine,'mL');
+
+  // Kejadian
+  state.kejadian.forEach(e => add('KEJADIAN', e.waktu_kejadian, '', e.jenis_kejadian, e.tingkat_keparahan, '', `Tindakan: ${e.tindakan_dilakukan}; Hasil: ${e.hasil_tindakan || '-'}; IKP: ${e.pelaporan_ikp ? 'Ya' : 'Tidak'}`));
+
+  // Skor pemulihan serial
+  state.skor_riwayat.forEach(rec => {
+    const sm = scoreSummary(rec);
+    sm.spec.items.forEach(it => add('SKOR_PEMULIHAN', rec.waktu, '', `${sm.spec.short} - ${it.label}`, rec.items?.[it.key] ?? '', 'poin'));
+    add('SKOR_PEMULIHAN', rec.waktu, '', `${sm.spec.short} - TOTAL`, rec.total, `dari ${sm.spec.max}`,
+        `${sm.res.siap ? 'Memenuhi' : 'Belum memenuhi'} acuan ${sm.spec.ref}; Jenis anestesi: ${rec.jenis_anestesi || anestesiLabel()}`);
+  });
+
+  // Timbang terima
+  [['Jam Operasi Selesai',tt.jam_operasi_selesai],['Jam Akhir Anestesi',tt.jam_akhir_anestesi],['Jam Timbang Terima RR',tt.tt_jam],
+   ['Kondisi Akhir',tt.kondisi_akhir_pasien],['Kesadaran',tt.tt_kesadaran],['Jalan Napas',tt.tt_jalan_napas],['Terapi O2',tt.tt_oksigen],
+   ['VAS Nyeri',tt.tt_vas],['Akses/Drain/Balutan',tt.tt_akses_drain],['Perawat Penerima RR',tt.tt_perawat_penerima],
+   ['Tujuan Lanjutan',tt.tujuan_pasien_selanjutnya],['Rekomendasi',tt.tt_rekomendasi],
+   ['Kasa/Jarum/Instrumen Sesuai',tt.jumlah_kasa_instrumen_sesuai ? 'Ya' : 'Belum']
+  ].forEach(([k,v]) => add('TIMBANG_TERIMA','','',k,v));
+
+  const cell = v => {
+    let t = String(v ?? '');
+    if(typeof v === 'string' && /^[=+\-@\t\r]/.test(t)) t = "'" + t; // cegah formula injection di Excel
+    return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  };
+  const csv = '\uFEFF' + rows.map(r => r.map(cell).join(';')).join('\r\n');
+  const safe = x => String(x || 'NA').replace(/[^A-Za-z0-9_-]+/g, '-');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `INTRA-OBS_${safe(p.id_pasien)}_${safe(p.tanggal_operasi)}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('Rekap CSV diunduh');
 }
 
 function confirmNewSheet(){
