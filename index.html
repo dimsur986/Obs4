@@ -888,6 +888,7 @@ function loadState(){
         skor_riwayat: Array.isArray(saved.skor_riwayat) ? saved.skor_riwayat : [],
         tanda_tangan: { ...d.tanda_tangan, ...(saved.tanda_tangan || {}) }
       };
+      ['nurse','doctor','pacu'].forEach(r => { state.tanda_tangan[r + '_face_img'] = ''; });
     }
   } catch(e){}
 }
@@ -1793,7 +1794,7 @@ async function verifyFaceAndGenerateBarcode(){
   state.tanda_tangan[role + '_data'] = $(role === 'nurse' ? 'sigNurse' : (role === 'doctor' ? 'sigDoctor' : 'sigPacu')).toDataURL('image/png');
   state.tanda_tangan[role + '_time'] = nowStr;
   state.tanda_tangan[role + '_barcode'] = barcodeCode;
-  state.tanda_tangan[role + '_face_img'] = faceThumb;
+  state.tanda_tangan[role + '_face_img'] = ''; // foto tidak disimpan; output hanya barcode
   state.tanda_tangan[role + '_method'] = authNote;
   saveState();
   updateSigLabels();
@@ -2087,14 +2088,12 @@ function renderPDF(){
   const renderPdfSigCard = (role, title, nameStr, subStr) => {
     const imgData = s[role + '_data'];
     const barcode = s[role + '_barcode'];
-    const faceImg = s[role + '_face_img'];
     const tm = s[role + '_time'];
     return `
       <div class="paper-sig-card">
         <div style="font-size:7.5px;color:#475569">${esc(title)}</div>
         ${imgData ? `<img class="sig-img" src="${imgData}" alt="TTD ${esc(title)}">` : '<div style="height:52px;display:grid;place-items:center;color:#94a3b8">[Belum TTD]</div>'}
         <div style="margin-top:2px">
-          ${faceImg ? `<img class="face-thumb" src="${faceImg}" alt="Face">` : ''}
           <b>${esc(nameStr || '—')}</b>
         </div>
         <div style="font-size:7px;color:#15803d">${barcode ? 'Barcode: ' + esc(barcode) : esc(s[role + '_method'] || '')}</div>
