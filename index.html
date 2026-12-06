@@ -88,7 +88,7 @@ h3{font-size:14px;margin:0 0 10px;color:var(--navy)}
 .chart-head .latest-val{font-size:20px;font-weight:800;color:var(--navy)}
 .chart-card svg{width:100%;height:auto;display:block}
 
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
 .tab-btn{border:1.5px solid var(--line);background:#f8fafc;border-radius:10px;padding:12px 8px;font-weight:800;font-size:13px;color:#475569;min-height:48px}
 .tab-btn.active{background:var(--sky);border-color:var(--blue);color:var(--navy)}
 .tab-panel{display:none}.tab-panel.active{display:block}
@@ -178,7 +178,7 @@ tr:last-child td{border-bottom:0}
   .grid-4{grid-template-columns:repeat(2,1fr)}
 }
 @media(max-width:680px){
-  .grid-3,.check-grid,.chart-grid,.kpi-strip,.phase-selector{grid-template-columns:1fr}
+  .grid-3,.check-grid,.chart-grid,.kpi-strip,.phase-selector,.tabs{grid-template-columns:1fr}
   .span-2,.span-3,.span-4{grid-column:span 1}
 }
 @media print{
@@ -266,9 +266,24 @@ tr:last-child td{border-bottom:0}
 
         <div class="field"><label>Nama Operator *</label><input id="nama_operator" placeholder="dr. B, Sp.B"></div>
         <div class="field"><label>Dokter Anestesi (DPJP) *</label><input id="nama_dokter_anestesi" placeholder="dr. C, Sp.An"></div>
-        <div class="field"><label>Perawat Anestesi *</label><input id="nama_perawat_anestesi" placeholder="Ns. D"></div>
-        <div class="field"><label>No. STR / SIP Perawat *</label><input id="nomor_str_sip" placeholder="STR.123.456"></div>
+        <div class="field span-2"><label>Perawat Anestesi * <small id="sessionTag" style="font-weight:600;color:var(--muted)"></small></label>
+          <div style="display:flex;gap:6px">
+            <input id="nama_perawat_anestesi" placeholder="Ns. D" style="flex:1">
+            <button type="button" class="btn small" onclick="simulasiLoginPerawat()" title="Hubungkan/ganti sesi login perawat anestesi">🔑 Login</button>
+          </div>
+        </div>
       </div>
+    </div>
+
+    <div class="card">
+      <h2>1.1b Pemindaian Barcode Kotak Pasien (QR / Data Matrix)</h2>
+      <p class="sub" style="margin-bottom:10px">Tempelkan kursor di kolom <b>No. Rekam Medis</b> lalu pindai dengan <i>barcode scanner</i> (keyboard wedge) dan tekan Enter, atau gunakan kamera perangkat di bawah ini.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+        <button type="button" class="btn primary" onclick="openBarcodeScanModal()">📷 Pindai Kamera (QR / Data Matrix)</button>
+        <span id="barcodeScanStatus" style="align-self:center;font-size:12px;color:var(--muted)">Belum ada pemindaian.</span>
+      </div>
+      <h3>Contoh Barcode Kotak Persegi Pasien (Uji Coba — Klik untuk Simulasi Pindai)</h3>
+      <div class="grid-3" id="samplePatientBarcodes"></div>
     </div>
 
     <div class="card">
@@ -436,6 +451,7 @@ tr:last-child td{border-bottom:0}
           <button class="tab-btn active" data-tab="tabObat" onclick="switchTab(this)">💊 Obat (<span id="countObat">0</span>)</button>
           <button class="tab-btn" data-tab="tabCairan" onclick="switchTab(this)">💧 Cairan (<span id="countCairan">0</span>)</button>
           <button class="tab-btn" data-tab="tabKejadian" onclick="switchTab(this)">⚠ Kejadian (<span id="countKejadian">0</span>)</button>
+          <button class="tab-btn" data-tab="tabPergantian" onclick="switchTab(this)">🔁 Pergantian Perawat (<span id="countPergantian">0</span>)</button>
         </div>
 
         <div class="tab-panel active" id="tabObat">
@@ -491,6 +507,36 @@ tr:last-child td{border-bottom:0}
             <table>
               <thead><tr><th>Waktu</th><th>Kejadian</th><th>Keparahan</th><th>Tindakan</th><th>Aksi</th></tr></thead>
               <tbody id="eventTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="tabPergantian">
+          <div class="notice" style="margin-bottom:14px">Perawat Anestesi Aktif Saat Ini: <b id="perawatAktifLabel">—</b></div>
+          <h3 style="margin-top:0">Catat Pergantian Perawat Anestesi di Tengah Operasi</h3>
+          <div class="grid-3" style="margin-bottom:12px">
+            <div class="field"><label>Jam Pergantian *</label><input type="time" id="pg_jam"></div>
+            <div class="field"><label>Perawat Menyerahkan *</label><input id="pg_dari" placeholder="Nama perawat yang menyerahkan"></div>
+            <div class="field"><label>Perawat Menerima *</label><input id="pg_ke" placeholder="Nama perawat yang menerima"></div>
+          </div>
+          <div class="grid-2" style="margin-bottom:12px">
+            <div class="field"><label>Tanda Vital / Status Terakhir</label>
+              <div style="display:flex;gap:6px">
+                <input id="pg_ttv" placeholder="Contoh: TD 118/72, Nadi 82, SpO2 99%" style="flex:1">
+                <button type="button" class="btn small" onclick="isiTtvTerakhirPergantian()">Isi Otomatis</button>
+              </div>
+            </div>
+            <div class="field"><label>Obat / Cairan yang Sedang Berjalan</label><input id="pg_obat_cairan" placeholder="Contoh: Sevoflurane 2%, RL 500 mL terpasang"></div>
+          </div>
+          <div class="field" style="margin-bottom:12px"><label>Catatan Penting</label><input id="pg_catatan" placeholder="Hal penting yang perlu diketahui perawat penerima"></div>
+          <div style="display:flex;justify-content:flex-end;margin-bottom:14px">
+            <button class="btn primary" onclick="addPergantianPerawat()">＋ Simpan Timbang Terima Pergantian</button>
+          </div>
+          <h3>Riwayat Pergantian Perawat Anestesi</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Jam</th><th>Dari</th><th>Ke</th><th>TTV/Status</th><th>Obat/Cairan</th><th>Catatan</th><th>Aksi</th></tr></thead>
+              <tbody id="pergantianTableBody"></tbody>
             </table>
           </div>
         </div>
@@ -685,6 +731,22 @@ tr:last-child td{border-bottom:0}
 </main>
 
 <!-- MODAL: VERIFIKASI WAJAH KAMERA & GENERATE BARCODE -->
+<div class="modal-backdrop" id="modalBarcodeScan">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Pindai Barcode Kotak Pasien (QR / Data Matrix)</h3>
+      <button class="btn small" onclick="closeBarcodeScanModal()">✕</button>
+    </div>
+    <div class="face-status" id="barcodeScanStatusBox">Mengaktifkan kamera...</div>
+    <div class="face-stage">
+      <video id="barcodeScanVideo" autoplay playsinline muted style="transform:none"></video>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap">
+      <button class="btn" onclick="closeBarcodeScanModal()">Tutup</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="modalFaceAuth">
   <div class="modal">
     <div class="modal-head">
@@ -850,6 +912,9 @@ function defaultState(){
     identitas: { tanggal_operasi: todayISO() },
     sign_in: { risiko_jalan_napas_sulit: 'Tidak', riwayat_alergi: 'Tidak ada' },
     anestesi: { jenis_anestesi: 'Umum', sub_jenis_regional: '', posisi_pasien: 'Supine', teknik_jalan_napas: 'ETT' },
+    sesi_perawat: { nip: '', nama: '' },
+    perawat_aktif: '',
+    pergantian_perawat: [],
     monitoring_vital: [],
     obat_obatan: [],
     cairan_detail: [],
@@ -884,6 +949,9 @@ function loadState(){
         ...d,
         ...saved,
         anestesi: { ...d.anestesi, ...(saved.anestesi || {}) },
+        sesi_perawat: { ...d.sesi_perawat, ...(saved.sesi_perawat || {}) },
+        perawat_aktif: saved.perawat_aktif || '',
+        pergantian_perawat: Array.isArray(saved.pergantian_perawat) ? saved.pergantian_perawat : [],
         timbang_terima: { ...d.timbang_terima, ...(saved.timbang_terima || {}) },
         skor_riwayat: Array.isArray(saved.skor_riwayat) ? saved.skor_riwayat : [],
         tanda_tangan: { ...d.tanda_tangan, ...(saved.tanda_tangan || {}) }
@@ -969,9 +1037,232 @@ function updateHeader(){
   }
 }
 
+/* OTOMATISASI DARI LOGIN NIP / USERNAME (auth.js bila tersedia, atau sesi simulasi) */
+function getAuthSession(){
+  try {
+    if(window.AUTH && typeof window.AUTH.getCurrentUser === 'function'){
+      const u = window.AUTH.getCurrentUser();
+      if(u) return { nip: u.nip || u.username || u.id || '', nama: u.nama || u.name || u.fullName || '' };
+    }
+    if(typeof window.getCurrentUser === 'function'){
+      const u = window.getCurrentUser();
+      if(u) return { nip: u.nip || u.username || u.id || '', nama: u.nama || u.name || u.fullName || '' };
+    }
+    if(window.currentUser){
+      const u = window.currentUser;
+      return { nip: u.nip || u.username || u.id || '', nama: u.nama || u.name || u.fullName || '' };
+    }
+    if(window.AUTH_SESSION){
+      const u = window.AUTH_SESSION;
+      return { nip: u.nip || u.username || u.id || '', nama: u.nama || u.name || u.fullName || '' };
+    }
+  } catch(e){ /* auth.js tidak tersedia/berbeda API — lanjutkan ke sesi simulasi */ }
+  try {
+    const sim = JSON.parse(localStorage.getItem('intraobs_session_sim') || 'null');
+    if(sim && (sim.nip || sim.nama)) return sim;
+  } catch(e){}
+  return null;
+}
+
+function applyAuthSession(force){
+  const sess = getAuthSession();
+  if(!sess) {
+    if($('sessionTag')) $('sessionTag').textContent = '(belum ada sesi login — klik 🔑 Login)';
+    return;
+  }
+  state.sesi_perawat = { nip: sess.nip || '', nama: sess.nama || '' };
+  if($('sessionTag')) $('sessionTag').textContent = sess.nip ? `(Sesi: ${sess.nip})` : '(Sesi aktif)';
+  if(sess.nama && $('nama_perawat_anestesi') && (force || !val('nama_perawat_anestesi'))){
+    $('nama_perawat_anestesi').value = sess.nama;
+    state.identitas.nama_perawat_anestesi = sess.nama;
+    if(!state.perawat_aktif) state.perawat_aktif = sess.nama;
+  }
+  saveState();
+}
+
+function simulasiLoginPerawat(){
+  if(isLocked()){ toast('Dokumen terkunci'); return; }
+  const nip = prompt('Masukkan NIP / Username login perawat anestesi:', state.sesi_perawat?.nip || '');
+  if(nip === null) return;
+  const nama = prompt('Masukkan Nama Perawat Anestesi:', state.sesi_perawat?.nama || val('nama_perawat_anestesi') || '');
+  if(nama === null) return;
+  const sess = { nip: nip.trim(), nama: nama.trim() };
+  try { localStorage.setItem('intraobs_session_sim', JSON.stringify(sess)); } catch(e){}
+  applyAuthSession(true);
+  toast(`Sesi perawat aktif: ${sess.nama || sess.nip}`);
+}
+
+/* ===== BARCODE KOTAK PERSEGI (QR / DATA MATRIX) — MATRIKS 2D DETERMINISTIK ===== */
+function seededRandom(seedStr){
+  let seed = parseInt(makeHashToken(String(seedStr)), 16) >>> 0;
+  return function(){
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function buildSquareMatrix(text, n = 21){
+  const rnd = seededRandom(text);
+  const grid = Array.from({length:n}, () => Array(n).fill(false));
+  for(let r=0;r<n;r++) for(let c=0;c<n;c++) grid[r][c] = rnd() < 0.48;
+  const finder = (r0,c0) => {
+    for(let r=0;r<7;r++) for(let c=0;c<7;c++){
+      const onBorder = r===0||r===6||c===0||c===6;
+      const onInner = r>=2&&r<=4&&c>=2&&c<=4;
+      grid[r0+r][c0+c] = onBorder || onInner;
+    }
+  };
+  finder(0,0); finder(0,n-7); finder(n-7,0);
+  return grid;
+}
+
+function paintMatrix(ctx, grid, x, y, size, fg, bg){
+  fg = fg || '#0f172a'; bg = bg || '#ffffff';
+  const n = grid.length, cell = size / n;
+  ctx.fillStyle = bg;
+  ctx.fillRect(x, y, size, size);
+  ctx.fillStyle = fg;
+  for(let r=0;r<n;r++) for(let c=0;c<n;c++){
+    if(grid[r][c]) ctx.fillRect(x + c*cell, y + r*cell, cell + 0.6, cell + 0.6);
+  }
+}
+
+/* DATA PASIEN SAMPEL UNTUK UJI COBA PEMINDAIAN (TANPA ALAT FISIK) */
+const SAMPLE_PATIENTS = [
+  { id_pasien: '01-23-45-01', nama_pasien: 'Siti Aminah', jenis_kelamin: 'P', tanggal_lahir: '1985-04-12', berat_badan_kg: 58, tinggi_badan_cm: 155, diagnosis_praoperatif: 'Kolelitiasis', jenis_operasi: 'Kolesistektomi Laparoskopi', asa_status: 'II' },
+  { id_pasien: '01-23-45-02', nama_pasien: 'Budi Santoso', jenis_kelamin: 'L', tanggal_lahir: '1970-11-03', berat_badan_kg: 72, tinggi_badan_cm: 168, diagnosis_praoperatif: 'Hernia Inguinalis', jenis_operasi: 'Hernioraphy', asa_status: 'II' },
+  { id_pasien: '01-23-45-03', nama_pasien: 'Dewi Lestari', jenis_kelamin: 'P', tanggal_lahir: '2016-02-20', berat_badan_kg: 18, tinggi_badan_cm: 98, diagnosis_praoperatif: 'Apendisitis Akut', jenis_operasi: 'Apendektomi', asa_status: 'I E' }
+];
+
+function patientPayload(p){
+  return ['RSUNAIR', p.id_pasien, p.nama_pasien, p.jenis_kelamin, p.tanggal_lahir, p.berat_badan_kg, p.tinggi_badan_cm, p.diagnosis_praoperatif, p.jenis_operasi, p.asa_status].join('|');
+}
+
+function parsePatientPayload(raw){
+  if(!raw) return null;
+  const parts = String(raw).split('|');
+  if(parts[0] === 'RSUNAIR' && parts.length >= 10){
+    return {
+      id_pasien: parts[1], nama_pasien: parts[2], jenis_kelamin: parts[3], tanggal_lahir: parts[4],
+      berat_badan_kg: parts[5], tinggi_badan_cm: parts[6], diagnosis_praoperatif: parts[7],
+      jenis_operasi: parts[8], asa_status: parts[9]
+    };
+  }
+  return null;
+}
+
+function applyScannedPatient(fields){
+  if(isLocked()){ toast('Dokumen sudah final dan terkunci'); return; }
+  const map = { id_pasien:'id_pasien', nama_pasien:'nama_pasien', jenis_kelamin:'jenis_kelamin', tanggal_lahir:'tanggal_lahir', berat_badan_kg:'berat_badan_kg', tinggi_badan_cm:'tinggi_badan_cm', diagnosis_praoperatif:'diagnosis_praoperatif', jenis_operasi:'jenis_operasi', asa_status:'asa_status' };
+  Object.entries(map).forEach(([fKey, elId]) => {
+    if(fields[fKey] !== undefined && fields[fKey] !== '' && $(elId)) $(elId).value = fields[fKey];
+  });
+  calcAge();
+  if($('barcodeScanStatus')) $('barcodeScanStatus').textContent = `Data pasien ${fields.nama_pasien || fields.id_pasien || ''} terisi otomatis dari barcode (${new Date().toLocaleTimeString('id-ID')})`;
+  toast('Identitas pasien terisi otomatis dari barcode');
+}
+
+function handleScannedRaw(raw){
+  raw = String(raw || '').trim();
+  if(!raw) return;
+  const parsed = parsePatientPayload(raw);
+  if(parsed){ applyScannedPatient(parsed); return; }
+  const match = SAMPLE_PATIENTS.find(p => p.id_pasien === raw);
+  if(match){ applyScannedPatient(match); return; }
+  if($('id_pasien')) $('id_pasien').value = raw;
+  if($('barcodeScanStatus')) $('barcodeScanStatus').textContent = `No. RM "${raw}" terbaca, namun data pasien belum ditemukan di sistem — lengkapi data lain secara manual.`;
+  toast('No. RM terbaca dari barcode, lengkapi data pasien lainnya secara manual');
+}
+
+function simulateScanSample(idx){
+  const p = SAMPLE_PATIENTS[idx];
+  if(!p) return;
+  applyScannedPatient(p);
+}
+
+function renderSamplePatientBarcodes(){
+  const box = $('samplePatientBarcodes');
+  if(!box) return;
+  box.innerHTML = SAMPLE_PATIENTS.map((p, idx) => `
+    <div class="sig-box" style="cursor:pointer" onclick="simulateScanSample(${idx})" title="Klik untuk simulasi pindai barcode pasien ini">
+      <canvas id="sampleBarcode${idx}" width="140" height="140" style="width:100%;max-width:140px;margin:0 auto;display:block"></canvas>
+      <div style="margin-top:6px;font-size:11.5px;font-weight:700">${esc(p.nama_pasien)}</div>
+      <div style="font-size:10.5px;color:var(--muted)">RM: ${esc(p.id_pasien)}</div>
+    </div>
+  `).join('');
+  SAMPLE_PATIENTS.forEach((p, idx) => {
+    const canvas = $('sampleBarcode' + idx);
+    if(!canvas) return;
+    paintMatrix(canvas.getContext('2d'), buildSquareMatrix(patientPayload(p), 21), 6, 6, 128);
+  });
+}
+
+/* PEMINDAIAN BARCODE VIA KAMERA (getUserMedia + BarcodeDetector) */
+let barcodeStream = null;
+let barcodeLoopId = null;
+
+async function openBarcodeScanModal(){
+  if(isLocked()){ toast('Dokumen sudah final dan terkunci'); return; }
+  $('modalBarcodeScan').style.display = 'flex';
+  $('barcodeScanStatusBox').textContent = 'Mengaktifkan kamera...';
+
+  if(!('BarcodeDetector' in window)){
+    $('barcodeScanStatusBox').textContent = 'Browser ini tidak mendukung pemindaian kamera langsung (BarcodeDetector tidak tersedia). Gunakan barcode scanner keyboard wedge (pindai lalu tekan Enter di kolom No. Rekam Medis), atau klik salah satu contoh barcode di bawah untuk simulasi tanpa alat fisik.';
+    return;
+  }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    $('barcodeScanStatusBox').textContent = 'Browser tidak mendukung akses kamera pada perangkat ini. Gunakan scanner keyboard wedge atau contoh barcode di bawah.';
+    return;
+  }
+  try {
+    barcodeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } } });
+  } catch(err){
+    $('barcodeScanStatusBox').textContent = `Kamera tidak tersedia atau izin kamera ditolak (${err.message}). Gunakan scanner keyboard wedge atau contoh barcode di bawah untuk pengujian.`;
+    return;
+  }
+  const video = $('barcodeScanVideo');
+  video.srcObject = barcodeStream;
+  $('barcodeScanStatusBox').textContent = 'Arahkan kamera ke barcode kotak (QR Code / Data Matrix) pasien...';
+
+  let detector;
+  try { detector = new BarcodeDetector({ formats: ['qr_code', 'data_matrix'] }); }
+  catch(e){ try { detector = new BarcodeDetector(); } catch(e2){ detector = null; } }
+
+  if(!detector){
+    $('barcodeScanStatusBox').textContent = 'Gagal menginisialisasi pemindai barcode pada browser ini. Gunakan scanner keyboard wedge atau contoh barcode di bawah.';
+    closeBarcodeScanModal();
+    return;
+  }
+
+  const loop = async () => {
+    if(!barcodeStream) return;
+    try {
+      const codes = await detector.detect(video);
+      if(codes && codes.length){
+        const raw = codes[0].rawValue;
+        closeBarcodeScanModal();
+        handleScannedRaw(raw);
+        return;
+      }
+    } catch(e){ /* frame belum siap — lanjutkan mencoba */ }
+    barcodeLoopId = requestAnimationFrame(loop);
+  };
+  barcodeLoopId = requestAnimationFrame(loop);
+}
+
+function closeBarcodeScanModal(){
+  if(barcodeLoopId) cancelAnimationFrame(barcodeLoopId);
+  barcodeLoopId = null;
+  if(barcodeStream){ barcodeStream.getTracks().forEach(t => t.stop()); barcodeStream = null; }
+  if($('barcodeScanVideo')) $('barcodeScanVideo').srcObject = null;
+  $('modalBarcodeScan').style.display = 'none';
+}
+
 function populateForms(){
   const p = state.identitas;
-  ['id_pasien','nama_pasien','jenis_kelamin','tanggal_lahir','berat_badan_kg','tinggi_badan_cm','diagnosis_praoperatif','jenis_operasi','asa_status','ruang_operasi','tanggal_operasi','jam_masuk_ok','nama_operator','nama_dokter_anestesi','nama_perawat_anestesi','nomor_str_sip'].forEach(k => {
+  ['id_pasien','nama_pasien','jenis_kelamin','tanggal_lahir','berat_badan_kg','tinggi_badan_cm','diagnosis_praoperatif','jenis_operasi','asa_status','ruang_operasi','tanggal_operasi','jam_masuk_ok','nama_operator','nama_dokter_anestesi','nama_perawat_anestesi'].forEach(k => {
     if($(k)) $(k).value = p[k] ?? '';
   });
   calcAge();
@@ -1005,6 +1296,8 @@ function populateForms(){
   updateHeader();
   buildScoreUI();
   restoreSignatures();
+  applyAuthSession();
+  renderSamplePatientBarcodes();
   applyLockUI();
 }
 
@@ -1017,7 +1310,7 @@ function saveStep1(next){
     jenis_operasi: val('jenis_operasi'), asa_status: val('asa_status'), ruang_operasi: val('ruang_operasi'),
     tanggal_operasi: val('tanggal_operasi'), jam_masuk_ok: val('jam_masuk_ok'),
     nama_operator: val('nama_operator'), nama_dokter_anestesi: val('nama_dokter_anestesi'),
-    nama_perawat_anestesi: val('nama_perawat_anestesi'), nomor_str_sip: val('nomor_str_sip')
+    nama_perawat_anestesi: val('nama_perawat_anestesi')
   };
   const si = {
     identitas_terverifikasi: $('identitas_terverifikasi').checked,
@@ -1380,7 +1673,60 @@ function renderS4(){
 
   renderAnestesiSummary();
   renderScoreHistory();
+  renderPergantianUI();
   applyLockUI();
+}
+
+/* PERGANTIAN PERAWAT ANESTESI DI TENGAH OPERASI */
+function currentNurseActive(){
+  return state.perawat_aktif || state.identitas.nama_perawat_anestesi || '';
+}
+
+function renderPergantianUI(){
+  if(!$('perawatAktifLabel')) return;
+  $('perawatAktifLabel').textContent = currentNurseActive() || '—';
+  if($('pg_dari') && !$('pg_dari').value) $('pg_dari').value = currentNurseActive();
+  const list = state.pergantian_perawat || [];
+  $('countPergantian').textContent = list.length;
+  $('pergantianTableBody').innerHTML = list.map(h => `
+    <tr>
+      <td><b>${esc(h.jam)}</b></td>
+      <td>${esc(h.dari)}</td>
+      <td>${esc(h.ke)}</td>
+      <td>${esc(h.ttv_status || '—')}</td>
+      <td>${esc(h.obat_cairan || '—')}</td>
+      <td>${esc(h.catatan || '—')}</td>
+      <td><button class="btn outline-danger small" onclick="removeRow('pergantian_perawat','${h.id}')">✕</button></td>
+    </tr>
+  `).join('') || `<tr><td colspan="7" class="empty">Belum ada pergantian perawat anestesi dicatat.</td></tr>`;
+}
+
+function isiTtvTerakhirPergantian(){
+  const last = state.monitoring_vital[state.monitoring_vital.length - 1];
+  if(!last){ toast('Belum ada data tanda vital untuk diambil'); return; }
+  $('pg_ttv').value = `TD ${last.td_sistolik}/${last.td_diastolik} mmHg, Nadi ${last.nadi}x/mnt, SpO2 ${last.spo2}%${last.etco2 != null ? ', EtCO2 ' + last.etco2 : ''}`;
+}
+
+function addPergantianPerawat(){
+  if(isLocked()) return;
+  const jam = val('pg_jam'), dari = val('pg_dari'), ke = val('pg_ke');
+  if(!jam || !dari || !ke){
+    toast('Jam pergantian, perawat menyerahkan, dan perawat menerima wajib diisi');
+    return;
+  }
+  state.pergantian_perawat.push({
+    id: genUUID(), jam, dari, ke,
+    ttv_status: val('pg_ttv'), obat_cairan: val('pg_obat_cairan'), catatan: val('pg_catatan')
+  });
+  state.pergantian_perawat.sort((a,b) => a.jam.localeCompare(b.jam));
+  state.perawat_aktif = ke;
+  saveState();
+  ['pg_jam','pg_ttv','pg_obat_cairan','pg_catatan'].forEach(k => $(k).value = '');
+  $('pg_dari').value = ke;
+  $('pg_ke').value = '';
+  renderPergantianUI();
+  updateSigLabels();
+  toast(`Pergantian perawat tercatat: ${dari} → ${ke}`);
 }
 
 /* =========================================================
@@ -1679,7 +2025,7 @@ function saveStep4(){
 
 /* FACE RECOGNITION KAMERA + BARCODE TANDA TANGAN */
 function getSignerLabel(roleKey){
-  if(roleKey === 'nurse') return state.identitas.nama_perawat_anestesi || 'Perawat Anestesi';
+  if(roleKey === 'nurse') return currentNurseActive() || 'Perawat Anestesi';
   if(roleKey === 'doctor') return state.identitas.nama_dokter_anestesi || 'Dokter Anestesi (DPJP)';
   return state.timbang_terima.tt_perawat_penerima || 'Perawat Penerima RR';
 }
@@ -1815,43 +2161,35 @@ function drawBarcodeSignature(roleKey, codeText, signerName, authNote){
   ctx.lineWidth = 1;
   ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
 
-  // Batang barcode Code-like deterministik di tengah
-  const startX = 48;
-  const barTop = 14;
-  const barH = 54;
-  let x = startX;
-  ctx.fillStyle = '#0f172a';
+  // Barcode kotak persegi (matriks 2D, gaya QR/Data Matrix) deterministik di sisi kiri
+  const boxSize = 100;
+  const boxX = 12, boxY = (canvas.height - boxSize) / 2;
+  const grid = buildSquareMatrix(`${codeText}|${signerName}|${authNote}`, 21);
+  paintMatrix(ctx, grid, boxX, boxY, boxSize);
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(boxX, boxY, boxSize, boxSize);
 
-  // Guard bar kiri
-  ctx.fillRect(x, barTop, 2, barH); x += 4;
-  ctx.fillRect(x, barTop, 1.5, barH); x += 4;
-
-  for(let i = 0; i < codeText.length; i++){
-    const ch = codeText.charCodeAt(i);
-    const b1 = ((ch % 3) + 1) * 1.4;
-    const g1 = (((ch >> 2) % 3) + 1) * 1.3;
-    const b2 = (((ch >> 4) % 2) + 1) * 1.5;
-    const g2 = (((ch >> 1) % 2) + 1) * 1.4;
-    ctx.fillRect(x, barTop, b1, barH); x += b1 + g1;
-    ctx.fillRect(x, barTop, b2, barH); x += b2 + g2;
-  }
-
-  // Guard bar kanan
-  ctx.fillRect(x, barTop, 2, barH); x += 4;
-  ctx.fillRect(x, barTop, 1.5, barH);
+  // Teks kode unik, nama penandatangan, metode/status verifikasi & waktu di sisi kanan
+  const textX = boxX + boxSize + 14;
+  const textW = canvas.width - textX - 8;
+  ctx.textAlign = 'left';
 
   ctx.fillStyle = '#0f172a';
-  ctx.font = 'bold 11.5px monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText(codeText, canvas.width / 2, 84);
+  ctx.font = 'bold 12px monospace';
+  ctx.fillText(codeText, textX, boxY + 16, textW);
+
+  ctx.fillStyle = '#1e293b';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.fillText(signerName.slice(0, 30), textX, boxY + 36, textW);
 
   ctx.fillStyle = '#15803d';
   ctx.font = 'bold 9.5px sans-serif';
-  ctx.fillText(`${authNote.toUpperCase()} · ${signerName.slice(0, 26)}`, canvas.width / 2, 102);
+  ctx.fillText(authNote.toUpperCase(), textX, boxY + 54, textW);
 
   ctx.fillStyle = '#64748b';
   ctx.font = '8.5px sans-serif';
-  ctx.fillText(new Date().toLocaleString('id-ID'), canvas.width / 2, 115);
+  ctx.fillText(new Date().toLocaleString('id-ID'), textX, boxY + 72, textW);
 }
 
 /* MANUAL CANVAS & RESTORE */
@@ -2094,7 +2432,7 @@ function renderPDF(){
         <div style="font-size:7.5px;color:#475569">${esc(title)}</div>
         ${imgData ? `<img class="sig-img" src="${imgData}" alt="TTD ${esc(title)}">` : '<div style="height:52px;display:grid;place-items:center;color:#94a3b8">[Belum TTD]</div>'}
         <div style="margin-top:2px">
-          <b>${esc(nameStr || '—')}</b>
+          <b>${esc(nameStr || '—')}</b>${subStr ? `<div style="font-size:6.8px;color:#475569">${esc(subStr)}</div>` : ''}
         </div>
         <div style="font-size:7px;color:#15803d">${barcode ? 'Barcode: ' + esc(barcode) : esc(s[role + '_method'] || '')}</div>
         <div style="font-size:6.8px;color:#64748b">${tm ? esc(tm) : ''}</div>
@@ -2116,7 +2454,7 @@ function renderPDF(){
           <div style="grid-column:span 2"><b>Diagnosis & Jenis Operasi</b>${esc(p.diagnosis_praoperatif || '—')} — ${esc(p.jenis_operasi || '—')}</div>
           <div style="grid-column:span 2"><b>Jenis & Teknik Anestesi</b>${esc(anestesiLabel())} (${esc(an.teknik_anestesi || '—')}) · Jalan Napas: ${esc(an.teknik_jalan_napas || '—')} ${esc(an.ukuran_ett || '')}</div>
           <div style="grid-column:span 2"><b>Operator & DPJP Anestesi</b>${esc(p.nama_operator || '—')} / ${esc(p.nama_dokter_anestesi || '—')}</div>
-          <div style="grid-column:span 2"><b>Perawat Anestesi</b>${esc(p.nama_perawat_anestesi || '—')} (${esc(p.nomor_str_sip || '—')})</div>
+          <div style="grid-column:span 2"><b>Perawat Anestesi</b>${esc(currentNurseActive() || '—')}${state.sesi_perawat?.nip ? ' (NIP/Username: ' + esc(state.sesi_perawat.nip) + ')' : ''}${(state.pergantian_perawat && state.pergantian_perawat.length) ? ' <small>(berganti ' + state.pergantian_perawat.length + 'x, lihat Hal. 2)</small>' : ''}</div>
         </div>
 
         <div class="paper-sec">2. GRAFIK & TABEL OBSERVASI TANDA VITAL INTRAOPERATIF</div>
@@ -2182,6 +2520,13 @@ function renderPDF(){
           <tbody>${scoreTableRows}</tbody>
         </table>
 
+        ${(state.pergantian_perawat && state.pergantian_perawat.length) ? `
+        <div class="paper-sec">2B. RIWAYAT PERGANTIAN PERAWAT ANESTESI DI TENGAH OPERASI</div>
+        <table>
+          <thead><tr><th>Jam</th><th>Dari</th><th>Ke</th><th>TTV/Status</th><th>Obat/Cairan Berjalan</th><th>Catatan</th></tr></thead>
+          <tbody>${state.pergantian_perawat.map(h => `<tr><td>${esc(h.jam)}</td><td>${esc(h.dari)}</td><td>${esc(h.ke)}</td><td>${esc(h.ttv_status||'—')}</td><td>${esc(h.obat_cairan||'—')}</td><td>${esc(h.catatan||'—')}</td></tr>`).join('')}</tbody>
+        </table>` : ''}
+
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px">
           <div>
             <div class="paper-sec">3. STATUS OBAT FASE POST OP</div>
@@ -2204,7 +2549,7 @@ function renderPDF(){
 
         <div class="paper-sec">5. TANDA TANGAN BARCODE TERAUTENTIKASI WAJAH (PENGANTAR & PENERIMA)</div>
         <div class="paper-sigs">
-          ${renderPdfSigCard('nurse', 'Perawat Anestesi (Pengantar)', p.nama_perawat_anestesi, p.nomor_str_sip)}
+          ${renderPdfSigCard('nurse', 'Perawat Anestesi (Pengantar)', p.nama_perawat_anestesi, state.sesi_perawat?.nip ? 'NIP/Username: ' + state.sesi_perawat.nip : '')}
           ${renderPdfSigCard('doctor', 'Dokter Anestesi (DPJP)', p.nama_dokter_anestesi, '')}
           ${renderPdfSigCard('pacu', 'Perawat Ruang Pulih Sadar (Penerima)', tt.tt_perawat_penerima, '')}
         </div>
@@ -2232,7 +2577,7 @@ function exportCSV(){
   [['No. RM',p.id_pasien],['Nama Pasien',p.nama_pasien],['Jenis Kelamin',p.jenis_kelamin],['Tanggal Lahir',p.tanggal_lahir],['Usia',p.usia],
    ['Berat Badan',p.berat_badan_kg,'kg'],['Tinggi Badan',p.tinggi_badan_cm,'cm'],['Diagnosis Praoperatif',p.diagnosis_praoperatif],['Jenis Operasi',p.jenis_operasi],
    ['ASA',p.asa_status],['Ruang Operasi',p.ruang_operasi],['Tanggal Operasi',p.tanggal_operasi],['Jam Masuk OK',p.jam_masuk_ok],
-   ['Operator',p.nama_operator],['DPJP Anestesi',p.nama_dokter_anestesi],['Perawat Anestesi',p.nama_perawat_anestesi],['No. STR/SIP',p.nomor_str_sip],
+   ['Operator',p.nama_operator],['DPJP Anestesi',p.nama_dokter_anestesi],['Perawat Anestesi',p.nama_perawat_anestesi],['NIP/Username Login Perawat',state.sesi_perawat?.nip || ''],
    ['Riwayat Alergi',si.riwayat_alergi],['Risiko Jalan Napas Sulit',si.risiko_jalan_napas_sulit]
   ].forEach(([k,v,u]) => add('IDENTITAS','','',k,v,u));
   add('ANESTESI','','','Jenis Anestesi',anestesiLabel());
@@ -2270,6 +2615,9 @@ function exportCSV(){
     add('SKOR_PEMULIHAN', rec.waktu, '', `${sm.spec.short} - TOTAL`, rec.total, `dari ${sm.spec.max}`,
         `${sm.res.siap ? 'Memenuhi' : 'Belum memenuhi'} acuan ${sm.spec.ref}; Jenis anestesi: ${rec.jenis_anestesi || anestesiLabel()}`);
   });
+
+  // Pergantian perawat anestesi di tengah operasi
+  (state.pergantian_perawat || []).forEach(h => add('PERGANTIAN_PERAWAT', h.jam, '', `${h.dari} → ${h.ke}`, h.catatan || '', '', `TTV/Status: ${h.ttv_status || '-'}; Obat/Cairan Berjalan: ${h.obat_cairan || '-'}`));
 
   // Timbang terima
   [['Jam Operasi Selesai',tt.jam_operasi_selesai],['Jam Akhir Anestesi',tt.jam_akhir_anestesi],['Jam Timbang Terima RR',tt.tt_jam],
@@ -2312,6 +2660,16 @@ initSignatureCanvas('sigDoctor', 'doctor');
 initSignatureCanvas('sigPacu', 'pacu');
 populateForms();
 renderS4();
+
+/* Barcode scanner mode keyboard wedge: pindai lalu tekan Enter pada kolom No. RM */
+if($('id_pasien')){
+  $('id_pasien').addEventListener('keydown', (e) => {
+    if(e.key === 'Enter'){
+      e.preventDefault();
+      handleScannedRaw($('id_pasien').value);
+    }
+  });
+}
 </script>
   <script src="auth.js"></script>
 </body>
